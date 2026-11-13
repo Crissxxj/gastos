@@ -264,6 +264,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     return Dismissible(
                       key: ValueKey(transaction.id),
                       direction: DismissDirection.endToStart,
+                      // `resizeDuration: null` evita el estado "descartado":
+                      // si la lista no se refrescara dentro de los 300 ms del
+                      // animate, Flutter lanzaría "A dismissed Dismissible
+                      // widget is still part of the tree". La fila desaparece
+                      // cuando el stream de la base actualiza la lista.
+                      resizeDuration: null,
                       background: Container(
                         color: theme.colorScheme.error,
                         alignment: Alignment.centerRight,
