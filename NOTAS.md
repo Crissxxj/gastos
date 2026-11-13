@@ -7,7 +7,7 @@ opción más simple y déjala anotada en NOTAS.md"*.
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Nombre visible:** `Gastos`
 - **Plataforma objetivo:** solo Android (se eliminaron `ios/`, `linux/`, `macos/`, `web/`, `windows/`)
-- **Última actualización:** Fase 1 completada
+- **Última actualización:** Fase 2 completada
 
 ---
 
@@ -47,7 +47,29 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 3. Decisiones de comportamiento
+## 3. Hallazgos técnicos de la Fase 2 (Flutter 3.47 + drift 2.35.3)
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **`IconData` ya no se puede construir en runtime** | Flutter 3.47 marcó `codePoint`, `fontFamily` y `fontPackage` de `IconData` con `@mustBeConst`. Además, crear instancias no constantes rompe el *icon tree-shaking* en release | El esquema **mantiene `iconCode` (codePoint)** tal como pide el documento, pero el codePoint se resuelve contra una tabla `const` del set fijo (`CategoryVisuals.iconFromCode`). Todos los `IconData` siguen siendo constantes y el release funciona |
+| **`material.dart` choca con drift** | `Table` y `Column` existen en ambos paquetes; `isNull`/`isNotNull` chocan entre drift y `package:matcher` | `import 'package:flutter/material.dart' hide Column, Table;` en `lib/data/database.dart` y sin importar drift en el test que usa los matchers |
+| **drift renombra las columnas a snake_case** | `amountCents` → `amount_cents` en el SQL real | El SQL crudo de `getLastMonthsTotals` usa `amount_cents`. El resto de consultas usa el DSL de drift, inmune al cambio |
+| **`DateTime` se guarda como unix epoch en segundos** | Drift almacena `millisecondsSinceEpoch ~/ 1000`; el `strftime` de SQLite interpretaría ese entero como día juliano | Para agrupar por mes: `strftime('%Y-%m', datetime(date, 'unixepoch', 'localtime'))`. El modificador `localtime` evita que el mes se desplace en husos horarios al este de UTC |
+| **Claves foráneas desactivadas por defecto** | SQLite ignora los FKs salvo `PRAGMA foreign_keys = ON` | Se activa en `beforeOpen` y `transactions.categoryId` usa `onDelete: restrict` (la reasignación a "Otros" se hace explícitamente en el repositorio) |
+| **`sum(filter:)`** | Permite calcular ingresos y gastos en una sola consulta | `watchMonthTotals` usa dos agregados con filtro sobre la misma consulta, en tiempo real |
+| **`readNullable` no existe en `TypedResult`** | En drift 2.35 `TypedResult.read()` ya devuelve `D?` | Se usa `row.read(expr) ?? 0` |
+
+### Esquema final
+
+- `Categories`: `UNIQUE(name, type)` y `CHECK (type IN ('expense','income'))`
+- `Transactions`: `CHECK (type IN ('expense','income'))`, FK a `Categories` con `RESTRICT`
+- `Budgets`: `UNIQUE(category_id, year, month)`, FK a `Categories` con `CASCADE`,
+  más `alerted80` y `alerted100` para no repetir notificaciones
+- Archivo de base de datos: `gastos.sqlite` en `getApplicationSupportDirectory()`
+
+---
+
+## 4. Decisiones de comportamiento
 
 | Tema | Decisión |
 |---|---|
@@ -67,23 +89,30 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 4. Estructura
+## 5. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
 - `lib/core/formatters.dart` y `lib/core/constants.dart` se crean en Fase 1
   (figuran en §5 del documento) aunque solo se usen a partir de las fases 2, 4 y 8.
+- `lib/core/budget_progress.dart` (Fase 2): clase pura con los porcentajes y
+  estados de un presupuesto. Existe aparte para poder testear los umbrales del
+  §7.5 sin base de datos, como pide §9.
+- `lib/core/constants.dart` también alberga `TransactionType` (gasto/ingreso) y
+  `CategoryVisuals` (set de 30 iconos, paleta de 12 colores y conversión
+  codePoint ↔ `IconData`), que son el vocabulario compartido entre la base de
+  datos, los repositorios y la interfaz.
 - El menú superior de Inicio (Categorías / Ajustes) se añade en la **Fase 5**, cuando
   exista la pantalla de Categorías; en Fase 1 solo existen las 4 pestañas.
 
 ---
 
-## 5. Estado de las fases
+## 6. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
 | 1 | ✅ Completada | `ProviderScope`, `go_router` con `StatefulShellRoute.indexedStack`, temas claro/oscuro, 4 pestañas vacías navegables, `compileSdk 37` + desugaring configurados |
-| 2 | ⏳ Pendiente | Tablas drift, migración, repositorios, providers, tests en memoria |
+| 2 | ✅ Completada | 3 tablas drift + migración + 12 categorías por defecto, 3 repositorios, 4 archivos de providers, **41 tests** (base en memoria) y `flutter analyze` sin errores |
 | 3 | ⏳ Pendiente | — |
 | 4 | ⏳ Pendiente | — |
 | 5 | ⏳ Pendiente | — |

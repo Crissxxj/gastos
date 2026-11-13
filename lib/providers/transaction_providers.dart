@@ -1,0 +1,76 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/database.dart';
+import '../data/repositories/transaction_repository.dart';
+import 'database_provider.dart';
+
+/// Repositorio de movimientos.
+final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
+  return TransactionRepository(ref.watch(databaseProvider));
+});
+
+/// Mes seleccionado en Inicio, Historial y Estadísticas.
+class SelectedMonthController extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month);
+  }
+
+  /// Mes anterior.
+  void previous() => state = DateTime(state.year, state.month - 1);
+
+  /// Mes siguiente.
+  void next() => state = DateTime(state.year, state.month + 1);
+
+  /// Salta a un mes concreto.
+  void setMonth(DateTime month) => state = DateTime(month.year, month.month);
+}
+
+final selectedMonthProvider =
+    NotifierProvider<SelectedMonthController, DateTime>(
+      SelectedMonthController.new,
+    );
+
+/// Movimientos del mes seleccionado, sin filtros.
+final monthTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  final month = ref.watch(selectedMonthProvider);
+  return ref.watch(transactionRepositoryProvider).watchMonth(month);
+});
+
+/// Movimientos del mes seleccionado con los filtros del historial.
+final filteredTransactionsProvider =
+    StreamProvider.family<List<Transaction>, TransactionFilter>((ref, filter) {
+      final month = ref.watch(selectedMonthProvider);
+      return ref.watch(transactionRepositoryProvider).watchMonth(
+        month,
+        filter: filter,
+      );
+    });
+
+/// Totales de ingresos, gastos y balance del mes seleccionado.
+final monthTotalsProvider = StreamProvider<MonthTotals>((ref) {
+  final month = ref.watch(selectedMonthProvider);
+  return ref.watch(transactionRepositoryProvider).watchMonthTotals(month);
+});
+
+/// Gasto por categoría del mes indicado (gráfico circular).
+final spendingByCategoryProvider =
+    FutureProvider.family<Map<int, int>, DateTime>((ref, month) {
+      return ref.watch(transactionRepositoryProvider).getSpendingByCategory(month);
+    });
+
+/// Totales de los últimos 6 meses (gráfico de barras).
+final lastMonthsTotalsProvider =
+    FutureProvider.family<List<MonthlyTotals>, DateTime>((ref, month) {
+      return ref.watch(transactionRepositoryProvider).getLastMonthsTotals(month);
+    });
+
+/// Gasto acumulado de una categoría en el mes seleccionado.
+final categorySpendingProvider = FutureProvider.family<int, int>((ref, categoryId) {
+  final month = ref.watch(selectedMonthProvider);
+  return ref.watch(transactionRepositoryProvider).getCategorySpending(
+    categoryId,
+    month,
+  );
+});

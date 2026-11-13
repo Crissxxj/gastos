@@ -23,9 +23,11 @@ abstract final class Formatters {
     final units = _units.format(absolute ~/ 100);
     final decimals = (absolute % 100).toString().padLeft(2, '0');
     final amount = '$units,$decimals';
-    final signed = negative ? '-$amount' : amount;
 
-    return symbolAfter ? '$signed $symbol' : '$symbol$signed';
+    if (symbolAfter) {
+      return negative ? '-$amount $symbol' : '$amount $symbol';
+    }
+    return negative ? '-$symbol$amount' : '$symbol$amount';
   }
 
   /// Mes y año, por ejemplo `septiembre de 2026`.
