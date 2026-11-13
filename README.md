@@ -6,7 +6,7 @@ guardan en el teléfono.
 
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Locale:** español (`es`)
-- **Estado:** Fase 1 completada (base + navegación + temas)
+- **Estado:** Fase 3 completada (base de datos + navegación + temas + movimientos e historial)
 
 ## Documentación del proyecto
 
@@ -38,7 +38,7 @@ flutter analyze
 flutter test
 
 # Regenerar el código de drift (tras cambiar las tablas)
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 
 # APK de release
 flutter build apk --release

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/constants.dart';
 import '../data/database.dart';
 import '../data/repositories/transaction_repository.dart';
 import 'database_provider.dart';
@@ -67,10 +68,50 @@ final lastMonthsTotalsProvider =
     });
 
 /// Gasto acumulado de una categoría en el mes seleccionado.
-final categorySpendingProvider = FutureProvider.family<int, int>((ref, categoryId) {
+final categorySpendingProvider = FutureProvider.family<int, int>((
+  ref,
+  categoryId,
+) {
   final month = ref.watch(selectedMonthProvider);
   return ref.watch(transactionRepositoryProvider).getCategorySpending(
     categoryId,
     month,
   );
 });
+
+/// Un movimiento concreto, para la pantalla de edición.
+final transactionByIdProvider = FutureProvider.family<Transaction?, int>((
+  ref,
+  id,
+) {
+  return ref.watch(transactionRepositoryProvider).getById(id);
+});
+
+/// Filtros del historial: tipo, categoría y búsqueda por nota (§7.3).
+class HistoryFilterController extends Notifier<TransactionFilter> {
+  @override
+  TransactionFilter build() => const TransactionFilter();
+
+  void setType(TransactionType? type) => state = state.copyWith(
+    type: type,
+    clearType: type == null,
+  );
+
+  void setCategoryId(int? categoryId) => state = state.copyWith(
+    categoryId: categoryId,
+    clearCategory: categoryId == null,
+  );
+
+  void setNoteQuery(String? noteQuery) => state = state.copyWith(
+    noteQuery: noteQuery,
+    clearNote: noteQuery == null || noteQuery.isEmpty,
+  );
+
+  /// Quita todos los filtros activos.
+  void clear() => state = const TransactionFilter();
+}
+
+final historyFilterProvider =
+    NotifierProvider<HistoryFilterController, TransactionFilter>(
+      HistoryFilterController.new,
+    );

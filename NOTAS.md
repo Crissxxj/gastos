@@ -7,7 +7,7 @@ opción más simple y déjala anotada en NOTAS.md"*.
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Nombre visible:** `Gastos`
 - **Plataforma objetivo:** solo Android (se eliminaron `ios/`, `linux/`, `macos/`, `web/`, `windows/`)
-- **Última actualización:** Fase 2 completada
+- **Última actualización:** Fase 3 completada
 
 ---
 
@@ -89,7 +89,33 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 5. Estructura
+## 5. Hallazgos técnicos y decisiones de la Fase 3 (movimientos e historial)
+
+### Hallazgos técnicos
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **`intl` exige `initializeDateFormatting`** | `Formatters.day/month/shortDay/shortDate` lanzaban *"Locale data has not been initialized"* en cualquier test que no pase por `main()` | `initializeDateFormatting` registra los datos de **todos** los locales de forma **síncrona** (solo devuelve un Future ya completado), así que `Formatters` la invoca de forma **perezosa e idempotente** (`_ensureDateSymbols`). `main()` también la llama, pero la app ya no depende de que se haya ejecutado |
+| **drift usa timers internos** | Al cancelar un stream provider, drift agenda un `Timer.run` (reloj **fake**) y `Database.close()` espera a esos timers pendientes | En los tests de widget el orden es: desenfocar (cursor parpadeante) → `pumpWidget(SizedBox.shrink())` → `pump(1 ms)` para **drenar el reloj fake** → `tester.runAsync(db.close)`. Sin el `pump` con duración, `close()` queda esperando y el test expira a los 10 minutos |
+| **`pump()` sin duración no avanza el reloj** | En `flutter_test`, `pump()` sin argumento no hace `elapse`, de modo que un `Timer.run` (duración 0) nunca se dispara | Todos los `pump` que deben drenar timers llevan una duración explícita |
+| **`AsyncValue.valueOrNull` no existe en Riverpod 3** | El accessor se eliminó en la v3 | Se usa `AsyncValue.value` (y `value ?? []` cuando hace falta tolerar el estado de carga) |
+| **El botón "Guardar" no cabía en la ventana de test** | La ventana por defecto de `testWidgets` es 800×600 y el `ListView` del formulario no lo muestra | Los tests fijan `tester.view.physicalSize = Size(500, 1400)` y restauran el valor en el `tearDown` |
+| **La pantalla de alta debe poder abrirse sin router** | Los tests la montan con un `Navigator` propio, y `context.pop()` de `go_router` exige un `GoRouter` en el árbol | La pantalla usa `Navigator.of(context).pop()`; con `go_router` el resultado es el mismo |
+
+### Decisiones de la Fase 3
+
+| Tema | Decisión |
+|---|---|
+| **Punto de entrada de "crear"** | El **FAB de Inicio** se añade en esta fase aunque §7.1 lo sitúe en Inicio: sin él no hay forma de llegar al formulario desde el punto de entrada natural |
+| **Rutas de alta/edición** | `/movimiento/nuevo` y `/movimiento/:id` cuelgan **fuera del shell** de pestañas, para que el formulario no muestre la barra inferior |
+| **Mes seleccionado compartido** | `selectedMonthProvider` es el mismo para Inicio y Historial: el selector de mes de §7.3 cambia el mes de toda la app, no solo de una pantalla |
+| **Deshacer el borrado** | El movimiento se conserva en memoria y se reinserta (cambia el `id`). Se muestra un `SnackBar` con la acción "Deshacer" (§7.3) |
+| **Edición desde el historial** | Un toque sobre la fila abre `/movimiento/:id`; el `Dismissible` (deslizar a la izquierda) borra |
+| **Lógica de alertas** | `BudgetAlertChecker` (en `providers/budget_providers.dart`) decide el nivel 80 %/100 %; la pantalla solo muestra el `SnackBar` (§7.2) |
+
+---
+
+## 6. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
@@ -107,13 +133,13 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 6. Estado de las fases
+## 7. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
 | 1 | ✅ Completada | `ProviderScope`, `go_router` con `StatefulShellRoute.indexedStack`, temas claro/oscuro, 4 pestañas vacías navegables, `compileSdk 37` + desugaring configurados |
 | 2 | ✅ Completada | 3 tablas drift + migración + 12 categorías por defecto, 3 repositorios, 4 archivos de providers, **41 tests** (base en memoria) y `flutter analyze` sin errores |
-| 3 | ⏳ Pendiente | — |
+| 3 | ✅ Completada | Alta/edición de movimientos (formulario con monto en centavos, tipo, categoría, fecha y nota), alerta de presupuesto 80 %/100 %, historial agrupado por día con selector de mes, filtros por tipo/categoría, búsqueda por nota, swipe para borrar y "Deshacer", FAB de Inicio, **58 tests** y `flutter analyze` sin errores |
 | 4 | ⏳ Pendiente | — |
 | 5 | ⏳ Pendiente | — |
 | 6 | ⏳ Pendiente | — |

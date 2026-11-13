@@ -1,5 +1,43 @@
 import 'constants.dart';
 
+/// Nivel de alerta de un presupuesto (§7.2 y §7.5).
+enum BudgetAlertLevel {
+  /// El gasto no alcanzó ningún umbral.
+  none,
+
+  /// El gasto alcanzó al menos el 80 % del límite.
+  warning,
+
+  /// El gasto alcanzó o superó el 100 % del límite.
+  exceeded,
+}
+
+/// Resultado de comprobar un presupuesto tras registrar un gasto.
+class BudgetAlert {
+  const BudgetAlert({
+    required this.level,
+    required this.spentCents,
+    required this.limitCents,
+  });
+
+  /// El gasto no alcanzó ningún umbral.
+  const BudgetAlert.none()
+    : level = BudgetAlertLevel.none,
+      spentCents = 0,
+      limitCents = 0;
+
+  final BudgetAlertLevel level;
+  final int spentCents;
+  final int limitCents;
+
+  /// Hay que avisar al usuario.
+  bool get hasAlert => level != BudgetAlertLevel.none;
+
+  /// Progreso del presupuesto que originó la alerta.
+  BudgetProgress get progress =>
+      BudgetProgress(spentCents: spentCents, limitCents: limitCents);
+}
+
 /// Estado de un presupuesto frente a su límite (§7.5).
 enum BudgetStatus {
   /// Por debajo del 70 % del límite.

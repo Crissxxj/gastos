@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../screens/add_transaction/add_transaction_screen.dart';
 import '../screens/budgets/budgets_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -53,6 +54,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      // Alta y edición: van por encima de las pestañas, sin barra inferior.
+      GoRoute(
+        path: '/movimiento/nuevo',
+        name: 'movimiento-nuevo',
+        builder: (context, state) => const AddTransactionScreen(),
+      ),
+      GoRoute(
+        path: '/movimiento/:id',
+        name: 'movimiento-editar',
+        builder: (context, state) => AddTransactionScreen(
+          transactionId: int.tryParse(state.pathParameters['id'] ?? ''),
+        ),
       ),
     ],
   );

@@ -31,6 +31,9 @@ abstract final class AppConstants {
 
   /// Porcentaje a partir del cual la barra de progreso pasa a amarillo (§7.5).
   static const int budgetCautionPercent = 70;
+
+  /// Color de los ingresos en la interfaz.
+  static const Color incomeColor = Color(0xFF2E7D32);
 }
 
 /// Tipo de movimiento: gasto o ingreso (§6).

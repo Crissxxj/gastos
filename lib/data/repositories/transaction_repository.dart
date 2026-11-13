@@ -261,6 +261,11 @@ class TransactionRepository {
     return row.read(sum) ?? 0;
   }
 
+  /// Un movimiento concreto, o `null` si no existe.
+  Future<Transaction?> getById(int id) =>
+      (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+
   /// Inserta un movimiento y devuelve su id.
   Future<int> create({
     required int amountCents,

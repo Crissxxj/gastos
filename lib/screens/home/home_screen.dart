@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../widgets/empty_state.dart';
 
@@ -15,6 +16,11 @@ class HomeScreen extends StatelessWidget {
         message:
             'Registra tu primer gasto o ingreso y verás aquí el resumen de tus '
             'finanzas del mes.',
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.push('/movimiento/nuevo'),
+        tooltip: 'Agregar movimiento',
+        child: const Icon(Icons.add),
       ),
     );
   }
