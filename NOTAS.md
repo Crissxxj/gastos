@@ -101,6 +101,7 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 | **`AsyncValue.valueOrNull` no existe en Riverpod 3** | El accessor se eliminó en la v3 | Se usa `AsyncValue.value` (y `value ?? []` cuando hace falta tolerar el estado de carga) |
 | **El botón "Guardar" no cabía en la ventana de test** | La ventana por defecto de `testWidgets` es 800×600 y el `ListView` del formulario no lo muestra | Los tests fijan `tester.view.physicalSize = Size(500, 1400)` y restauran el valor en el `tearDown` |
 | **La pantalla de alta debe poder abrirse sin router** | Los tests la montan con un `Navigator` propio, y `context.pop()` de `go_router` exige un `GoRouter` en el árbol | La pantalla usa `Navigator.of(context).pop()`; con `go_router` el resultado es el mismo |
+| **`Dismissible` en una lista que se refresca sola** | Si `confirmDismiss` devuelve `true`, el widget entra en estado "descartado" y Flutter lanza *"A dismissed Dismissible widget is still part of the tree"* cuando la lista tarda más de `resizeDuration` (300 ms) en quitar la fila | El borrado se hace dentro de `confirmDismiss` y el `Dismissible` usa **`resizeDuration: null`**: la fila nunca entra en el estado descartado y desaparece cuando el stream de drift actualiza la lista |
 
 ### Decisiones de la Fase 3
 
