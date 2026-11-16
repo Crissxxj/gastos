@@ -7,7 +7,7 @@ opción más simple y déjala anotada en NOTAS.md"*.
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Nombre visible:** `Gastos`
 - **Plataforma objetivo:** solo Android (se eliminaron `ios/`, `linux/`, `macos/`, `web/`, `windows/`)
-- **Última actualización:** Fase 3 completada
+- **Última actualización:** Fase 4 completada
 
 ---
 
@@ -116,7 +116,31 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 6. Estructura
+## 6. Hallazgos técnicos y decisiones de la Fase 4 (Inicio)
+
+### Hallazgos técnicos
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **`pumpAndSettle` se cuelga con los indicadores de progreso** | El `CircularProgressIndicator` anima de forma indefinida, así que `pumpAndSettle` nunca converge: el smoke test agotó el timeout de 10 minutos | En los tests de widget se usan **pumps acotados** (`pump()` + `pump(50 ms)` repetidos) en lugar de `pumpAndSettle` |
+| **La tarjeta de resumen tiene que ser testeable aislada** | §9 pide "pruebas de widget ... tarjeta de resumen" | `SummaryCard` es un widget **puro**: recibe `incomeCents`/`expenseCents` ya calculados y no conoce la base de datos. Los totales los aporta `monthTotalsProvider` |
+| **Consultar solo 5 movimientos** | El provider del mes ya devuelve el mes completo ordenado por fecha descendente | Se toman los 5 primeros (`HomeScreen.recentLimit = 5`). No hace falta una consulta nueva con `LIMIT` para una app personal |
+| **Estado de carga del resumen** | Al abrir la app el stream todavía no ha emitido | La tarjeta se sustituye por un indicador de progreso; si el stream falla, se muestran los totales a cero en lugar de una pantalla en blanco |
+| **Los importes se repiten en la tarjeta y en las fichas** | El balance `-$12,34` aparece también en la ficha del movimiento, y sin gastos el ingreso y el balance coinciden | En los tests las aserciones se acotan con `find.descendant(of: find.byKey(Key('summary-card')), ...)` |
+
+### Decisiones de la Fase 4
+
+| Tema | Decisión |
+|---|---|
+| **Toque en un movimiento de Inicio** | Abre la **edición** (`/movimiento/:id`), igual que en el Historial |
+| **Selector de mes compartido** | Inicio y Historial usan el mismo `selectedMonthProvider`, así que el mes elegido se ve en las dos pantallas |
+| **Color del balance** | Verde si es positivo, rojo si es negativo y neutro (`onSurface`) si es cero (NOTAS.md §4) |
+| **Sin agrupado por día** | Los últimos 5 movimientos se listan planos: el agrupado por día es propio del Historial (§7.3) |
+| **Sin botón "ver todo"** | §7.1 no lo pide; el Historial está a un toque en la barra inferior |
+
+---
+
+## 7. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
@@ -134,14 +158,14 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 7. Estado de las fases
+## 8. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
 | 1 | ✅ Completada | `ProviderScope`, `go_router` con `StatefulShellRoute.indexedStack`, temas claro/oscuro, 4 pestañas vacías navegables, `compileSdk 37` + desugaring configurados |
 | 2 | ✅ Completada | 3 tablas drift + migración + 12 categorías por defecto, 3 repositorios, 4 archivos de providers, **41 tests** (base en memoria) y `flutter analyze` sin errores |
 | 3 | ✅ Completada | Alta/edición de movimientos (formulario con monto en centavos, tipo, categoría, fecha y nota), alerta de presupuesto 80 %/100 %, historial agrupado por día con selector de mes, filtros por tipo/categoría, búsqueda por nota, swipe para borrar y "Deshacer", FAB de Inicio, **58 tests** y `flutter analyze` sin errores |
-| 4 | ⏳ Pendiente | — |
+| 4 | ✅ Completada | Pantalla de Inicio con selector de mes, tarjeta de resumen (ingresos, gastos y balance con color), últimos 5 movimientos del mes, estado vacío y FAB, **68 tests** y `flutter analyze` sin errores |
 | 5 | ⏳ Pendiente | — |
 | 6 | ⏳ Pendiente | — |
 | 7 | ⏳ Pendiente | — |

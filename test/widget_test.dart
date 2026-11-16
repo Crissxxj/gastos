@@ -18,7 +18,7 @@ void main() {
         child: const GastosApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Inicio'), findsWidgets);
@@ -27,13 +27,27 @@ void main() {
     expect(find.text('Presupuestos'), findsWidgets);
 
     await tester.tap(find.text('Historial'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.widgetWithText(AppBar, 'Historial'), findsOneWidget);
 
-    // Drift usa timers internos para limpiar sus stream queries: hay que
-    // cerrar la base de datos dentro del test (`runAsync` porque el reloj fake
-    // no avanza durante un `await`).
+    // Desmonta el árbol y drena el reloj fake: drift agenda un
+    // `Timer.run` al cancelar sus stream queries y `close()` espera a esos
+    // timers.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.runAsync(database.close);
   });
+}
+
+/// Avanza el reloj fake unas cuantas veces.
+///
+/// No se usa `pumpAndSettle` porque los indicadores de progreso animan de
+/// forma indefinida.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
