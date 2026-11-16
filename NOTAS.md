@@ -188,7 +188,31 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 9. Estructura
+## 9. Hallazgos técnicos y decisiones de la Fase 7 (Presupuestos)
+
+### Hallazgos técnicos
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **La API de `flutter_local_notifications` 23 usa parámetros con nombre** | `initialize({required InitializationSettings settings})` y `show({required int id, ...})` | Se comprobó la API en el paquete instalado antes de escribir el servicio |
+| **El permiso de notificaciones se pide en runtime** | Android 13+ no concede `POST_NOTIFICATIONS` al instalar la app | Se declara en el manifiesto y se pide con `requestNotificationsPermission()` **tras una interacción del usuario** (al guardar el primer límite) y solo una vez por sesión |
+| **El plugin no se puede construir en un test** | `FlutterLocalNotificationsPlugin()` busca la plataforma al crearse | `NotificationService` resuelve el plugin **de forma perezosa** y sus métodos son sobrescribibles: los tests usan un doble que registra las alertas |
+| **El aviso dentro de la app y la notificación eran la misma lógica** | Duplicarla hacía que se avisara dos veces o que una se perdiera | `BudgetAlertService` es la **única fuente**: devuelve la alerta para la SnackBar (§7.2) y envía la notificación (§7.5) |
+| **Los umbrales ya notificados se guardan en la base** | Las columnas `alerted80` y `alerted100` evitan repetir el aviso | Al bajar el gasto por debajo del nivel, el servicio **rearma** el umbral: al borrar el movimiento que lo disparó se puede volver a avisar |
+
+### Decisiones de la Fase 7
+
+| Tema | Decisión |
+|---|---|
+| **Lista de todas las categorías de gasto** | Las que no tienen límite muestran "Sin límite"; el límite se pone tocando la categoría |
+| **Colores de la barra** | Verde < 70 %, amarillo 70-99 %, rojo ≥ 100 % (NOTAS.md §4) |
+| **El aviso dentro de la app se mantiene** | La SnackBar aparece al guardar un gasto que deja la categoría sobre el 80 %; la notificación del sistema es adicional |
+| **Un presupuesto por categoría y mes** | La tabla tiene `UNIQUE(category_id, year, month)`: cambiar el límite actualiza el existente |
+| **Identificador estable en las notificaciones** | `id = presupuesto.id * 2` para el 80 % y `id = presupuesto.id * 2 + 1` para el 100 %, para que una notificación sustituya a la anterior |
+
+---
+
+## 10. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
@@ -206,7 +230,7 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 10. Estado de las fases
+## 11. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
@@ -216,5 +240,5 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 | 4 | ✅ Completada | Pantalla de Inicio con selector de mes, tarjeta de resumen (ingresos, gastos y balance con color), últimos 5 movimientos del mes, estado vacío y FAB, **68 tests** y `flutter analyze` sin errores |
 | 5 | ✅ Completada | Listado de categorías por tipo (pestañas Gastos/Ingresos), alta y edición con nombre + icono (30 iconos) + color (12 colores), borrado con confirmación y reasignación al "Otros", categoría "Otros" de solo lectura, menú de Categorías en Inicio, **81 tests** y `flutter analyze` sin errores |
 | 6 | ✅ Completada | Gráfico circular de gastos por categoría con leyenda y porcentajes, gráfico de barras de ingresos vs gastos de los últimos 6 meses, texto con la categoría en la que más se gastó, porcentajes que suman 100 y actualización en vivo, **95 tests** y `flutter analyze` sin errores |
-| 7 | ⏳ Pendiente | — |
+| 7 | ✅ Completada | Listado de presupuestos por categoría con barra de progreso (verde < 70 %, amarillo 70-99 %, rojo ≥ 100 %), alta/edición/borrado del límite, notificaciones locales del 80 % y del 100 % con permiso `POST_NOTIFICATIONS`, **107 tests** y `flutter analyze` sin errores |
 | 8 | ⏳ Pendiente | — |

@@ -20,3 +20,8 @@ final categoriesByTypeProvider =
     StreamProvider.family<List<Category>, TransactionType>((ref, type) {
       return ref.watch(categoryRepositoryProvider).watchByType(type);
     });
+
+/// Una categoría concreta, para la pantalla de presupuesto.
+final categoryByIdProvider = FutureProvider.family<Category?, int>((ref, id) {
+  return ref.watch(categoryRepositoryProvider).getById(id);
+});

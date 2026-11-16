@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/constants.dart';
 import '../screens/add_transaction/add_transaction_screen.dart';
+import '../screens/budgets/budget_form_screen.dart';
 import '../screens/budgets/budgets_screen.dart';
 import '../screens/categories/categories_screen.dart';
 import '../screens/categories/category_form_screen.dart';
@@ -76,8 +77,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/categorias',
         name: 'categorias',
         builder: (context, state) => const CategoriesScreen(),
-      ),
-      GoRoute(
+      ),      GoRoute(
         path: '/categoria/nuevo',
         name: 'categoria-nueva',
         builder: (context, state) => CategoryFormScreen(
@@ -91,6 +91,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'categoria-editar',
         builder: (context, state) => CategoryFormScreen(
           categoryId: int.tryParse(state.pathParameters['id'] ?? ''),
+        ),
+      ),
+      // Presupuesto de una categoría: fuera del shell, sin barra inferior.
+      GoRoute(
+        path: '/presupuesto/:id',
+        name: 'presupuesto',
+        builder: (context, state) => BudgetFormScreen(
+          categoryId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
       ),
     ],

@@ -144,15 +144,31 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
 
     if (_type == TransactionType.expense) {
+      // El servicio avisa dentro de la app (§7.2) y envía la notificación del
+      // sistema (§7.5) si el gasto cruza el 80 % o el 100 %.
       final alert = await ref
-          .read(budgetAlertCheckerProvider)
-          .check(categoryId: categoryId, month: _date);
+          .read(budgetAlertServiceProvider)
+          .check(
+            categoryId: categoryId,
+            month: _date,
+            categoryName: _categoryName(categoryId),
+          );
       if (mounted && alert.hasAlert) {
         _showBudgetAlert(alert);
       }
     }
 
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Nombre de la categoría, para el texto de la notificación.
+  String? _categoryName(int categoryId) {
+    final categories = ref.read(categoriesByTypeProvider(_type)).value;
+    if (categories == null) return null;
+    for (final category in categories) {
+      if (category.id == categoryId) return category.name;
+    }
+    return null;
   }
 
   /// Aviso en la app al cruzar el 80 % o el 100 % del presupuesto (§7.2).

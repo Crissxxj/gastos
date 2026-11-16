@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants.dart';
 import '../../core/formatters.dart';
 import '../../data/database.dart';
+import '../../providers/budget_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/empty_state.dart';
@@ -43,6 +44,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         );
       }
       return;
+    }
+
+    // Si el movimiento era un gasto, los umbrales del presupuesto se
+    // rearman si el gasto de la categoría baja del nivel (§7.5).
+    if (transaction.type == TransactionType.expense.value) {
+      await ref
+          .read(budgetAlertServiceProvider)
+          .check(
+            categoryId: transaction.categoryId,
+            month: transaction.date,
+          );
     }
 
     if (!mounted) return;
