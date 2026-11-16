@@ -140,7 +140,31 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 7. Estructura
+## 7. Hallazgos técnicos y decisiones de la Fase 5 (Categorías)
+
+### Hallazgos técnicos
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **La categoría "Otros" tiene que ser de solo lectura** | Si se renombra, `findOther` deja de encontrarla: al borrar otra categoría sus movimientos quedarían con una clave foránea inexistente y el borrado fallaría con un error poco claro | En la interfaz "Otros" no se puede renombrar, cambiar icono/color ni eliminar: el campo va `readOnly` y los selectores van dentro de un `IgnorePointer` |
+| **El icono y el color se guardan como `codePoint` y ARGB** | Flutter 3.47 no permite construir `IconData` en runtime (NOTAS.md §3) | Los selectores trabajan con el `codePoint` del set fijo y con el valor ARGB de la paleta |
+| **`Category` no choca con `material.dart`** | A diferencia de `Table` y `Column` (NOTAS.md §3), `material.dart` **no** exporta ningún `Category` | No hace falta `hide Category`; la fila de drift se usa sin ambigüedad |
+| **Los chips de categoría del formulario se actualizan solos** | `categoriesByTypeProvider` es un `StreamProvider` | La categoría nueva aparece en el formulario sin recargar nada |
+
+### Decisiones de la Fase 5
+
+| Tema | Decisión |
+|---|---|
+| **Lista separada por tipo** | Dos pestañas (**Gastos** / **Ingresos**) en lugar de una lista con encabezados: al crear desde una pestaña, el tipo ya está decidido |
+| **El tipo viaja en la ruta** | `/categoria/nuevo?tipo=expense` (y `/categoria/:id` para editar) |
+| **Eliminar desde el formulario** | Botón "Eliminar categoría" con diálogo de confirmación. **No** es swipe: el borrado reasigna movimientos y borra presupuestos, así que es irreversible |
+| **Menú en Inicio** | `PopupMenuButton` con "Categorías" (la entrada "Ajustes" llega en la Fase 8) |
+| **Rutas fuera del shell** | `/categorias`, `/categoria/nuevo` y `/categoria/:id` cuelgan fuera de las pestañas, sin barra inferior, igual que las de movimientos |
+| **Las categorías por defecto se distinguen** | Las que trae la app muestran el subtítulo "Categoría por defecto" y un candado las de tipo "Otros" |
+
+---
+
+## 8. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
@@ -158,7 +182,7 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 8. Estado de las fases
+## 9. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
@@ -166,7 +190,7 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 | 2 | ✅ Completada | 3 tablas drift + migración + 12 categorías por defecto, 3 repositorios, 4 archivos de providers, **41 tests** (base en memoria) y `flutter analyze` sin errores |
 | 3 | ✅ Completada | Alta/edición de movimientos (formulario con monto en centavos, tipo, categoría, fecha y nota), alerta de presupuesto 80 %/100 %, historial agrupado por día con selector de mes, filtros por tipo/categoría, búsqueda por nota, swipe para borrar y "Deshacer", FAB de Inicio, **58 tests** y `flutter analyze` sin errores |
 | 4 | ✅ Completada | Pantalla de Inicio con selector de mes, tarjeta de resumen (ingresos, gastos y balance con color), últimos 5 movimientos del mes, estado vacío y FAB, **68 tests** y `flutter analyze` sin errores |
-| 5 | ⏳ Pendiente | — |
+| 5 | ✅ Completada | Listado de categorías por tipo (pestañas Gastos/Ingresos), alta y edición con nombre + icono (30 iconos) + color (12 colores), borrado con confirmación y reasignación al "Otros", categoría "Otros" de solo lectura, menú de Categorías en Inicio, **81 tests** y `flutter analyze` sin errores |
 | 6 | ⏳ Pendiente | — |
 | 7 | ⏳ Pendiente | — |
 | 8 | ⏳ Pendiente | — |

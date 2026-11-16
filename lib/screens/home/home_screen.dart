@@ -30,7 +30,31 @@ class HomeScreen extends ConsumerWidget {
     final controller = ref.read(selectedMonthProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Inicio')),
+      appBar: AppBar(
+        title: const Text('Inicio'),
+        actions: [
+          // Categorías y Ajustes se abren desde este menú (Fase 5 y Fase 8).
+          PopupMenuButton<String>(
+            tooltip: 'Menú',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              if (value == 'categorias') context.push('/categorias');
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'categorias',
+                child: Row(
+                  children: [
+                    Icon(Icons.category_outlined),
+                    SizedBox(width: 12),
+                    Text('Categorías'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: ListView(
         // El espacio inferior evita que el FAB tape el último movimiento.
         padding: const EdgeInsets.only(bottom: 88),

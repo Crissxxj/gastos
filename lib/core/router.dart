@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/constants.dart';
 import '../screens/add_transaction/add_transaction_screen.dart';
 import '../screens/budgets/budgets_screen.dart';
+import '../screens/categories/categories_screen.dart';
+import '../screens/categories/category_form_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/stats/stats_screen.dart';
@@ -66,6 +69,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'movimiento-editar',
         builder: (context, state) => AddTransactionScreen(
           transactionId: int.tryParse(state.pathParameters['id'] ?? ''),
+        ),
+      ),
+      // Categorías: también fuera del shell, sin barra inferior.
+      GoRoute(
+        path: '/categorias',
+        name: 'categorias',
+        builder: (context, state) => const CategoriesScreen(),
+      ),
+      GoRoute(
+        path: '/categoria/nuevo',
+        name: 'categoria-nueva',
+        builder: (context, state) => CategoryFormScreen(
+          type: TransactionType.fromValue(
+            state.uri.queryParameters['tipo'] ?? TransactionType.expense.value,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/categoria/:id',
+        name: 'categoria-editar',
+        builder: (context, state) => CategoryFormScreen(
+          categoryId: int.tryParse(state.pathParameters['id'] ?? ''),
         ),
       ),
     ],
