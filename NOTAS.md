@@ -164,7 +164,31 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 8. Estructura
+## 8. Hallazgos técnicos y decisiones de la Fase 6 (Estadísticas)
+
+### Hallazgos técnicos
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **Los providers de estadísticas cacheaban los datos** | Eran `FutureProvider`: al añadir un movimiento, la pantalla de Estadísticas seguía mostrando los valores viejo (la pestaña vive en el `IndexedStack` del shell) | Se añaden `watchSpendingByCategory` y `watchLastMonthsTotals` al repositorio y los providers pasan a `StreamProvider`: los gráficos se refrescan solos al añadir o borrar un movimiento |
+| **Los porcentajes redondeados no sumaban 100** | Redondeando cada parte por separado, tres categorías iguales daban 33 + 33 + 33 = 99 | `StatsSummary.categoryShares` corrige la diferencia **de una en una**, empezando por la categoría más grande: la suma siempre es exactamente 100 |
+| **Unidades del gráfico de barras** | Con los importes en centavos, el eje marcaba miles de unidades | Los gráficos trabajan en **unidades** (centavos ÷ 100), de modo que el eje se lee en cientos o miles |
+| **Eje vertical del gráfico de barras** | Con el símbolo de moneda las etiquetas no caben | El eje muestra el número sin símbolo ni decimales; la leyenda (Ingresos / Gastos) explica cada color |
+| **API de `fl_chart` 1.3.1** | `PieChartData`/`PieChartSectionData` y `BarChartData`/`BarChartGroupData`/`BarChartRodData`, con `AxisTitles`/`SideTitles` | Se comprobó la API en el paquete instalado antes de escribir los widgets |
+
+### Decisiones de la Fase 6
+
+| Tema | Decisión |
+|---|---|
+| **Mismo mes que Inicio e Historial** | El selector usa el `selectedMonthProvider` compartido; el gráfico de barras muestra los 6 meses que terminan en ese mes |
+| **Leyenda con importe y porcentaje** | Cada fila lleva color, nombre, importe y porcentaje; debajo, el total del mes |
+| **Categoría con más gasto** | Una tarjeta con el texto: *"En noviembre 2026 gastaste más en Transporte: $99,99 (66 % del total)."* |
+| **Solo gastos en el gráfico circular** | Los ingresos no son un gasto: aparecen únicamente en el gráfico de barras |
+| **Sin datos** | Si el mes no tiene gastos, la tarjeta lo dice en vez de mostrar un círculo vacío |
+
+---
+
+## 9. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
@@ -182,7 +206,7 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 9. Estado de las fases
+## 10. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
@@ -191,6 +215,6 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 | 3 | ✅ Completada | Alta/edición de movimientos (formulario con monto en centavos, tipo, categoría, fecha y nota), alerta de presupuesto 80 %/100 %, historial agrupado por día con selector de mes, filtros por tipo/categoría, búsqueda por nota, swipe para borrar y "Deshacer", FAB de Inicio, **58 tests** y `flutter analyze` sin errores |
 | 4 | ✅ Completada | Pantalla de Inicio con selector de mes, tarjeta de resumen (ingresos, gastos y balance con color), últimos 5 movimientos del mes, estado vacío y FAB, **68 tests** y `flutter analyze` sin errores |
 | 5 | ✅ Completada | Listado de categorías por tipo (pestañas Gastos/Ingresos), alta y edición con nombre + icono (30 iconos) + color (12 colores), borrado con confirmación y reasignación al "Otros", categoría "Otros" de solo lectura, menú de Categorías en Inicio, **81 tests** y `flutter analyze` sin errores |
-| 6 | ⏳ Pendiente | — |
+| 6 | ✅ Completada | Gráfico circular de gastos por categoría con leyenda y porcentajes, gráfico de barras de ingresos vs gastos de los últimos 6 meses, texto con la categoría en la que más se gastó, porcentajes que suman 100 y actualización en vivo, **95 tests** y `flutter analyze` sin errores |
 | 7 | ⏳ Pendiente | — |
 | 8 | ⏳ Pendiente | — |

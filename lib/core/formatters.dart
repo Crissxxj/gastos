@@ -69,6 +69,12 @@ abstract final class Formatters {
     return DateFormat('d MMM', AppConstants.locale).format(date);
   }
 
+  /// Mes abreviado, por ejemplo `sept`.
+  static String shortMonth(DateTime date) {
+    _ensureDateSymbols();
+    return DateFormat('MMM', AppConstants.locale).format(date);
+  }
+
   /// Fecha corta, por ejemplo `12/11/2026`.
   static String shortDate(DateTime date) {
     _ensureDateSymbols();

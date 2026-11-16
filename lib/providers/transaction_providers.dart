@@ -57,14 +57,14 @@ final monthTotalsProvider = StreamProvider<MonthTotals>((ref) {
 
 /// Gasto por categoría del mes indicado (gráfico circular).
 final spendingByCategoryProvider =
-    FutureProvider.family<Map<int, int>, DateTime>((ref, month) {
-      return ref.watch(transactionRepositoryProvider).getSpendingByCategory(month);
+    StreamProvider.family<Map<int, int>, DateTime>((ref, month) {
+      return ref.watch(transactionRepositoryProvider).watchSpendingByCategory(month);
     });
 
 /// Totales de los últimos 6 meses (gráfico de barras).
 final lastMonthsTotalsProvider =
-    FutureProvider.family<List<MonthlyTotals>, DateTime>((ref, month) {
-      return ref.watch(transactionRepositoryProvider).getLastMonthsTotals(month);
+    StreamProvider.family<List<MonthlyTotals>, DateTime>((ref, month) {
+      return ref.watch(transactionRepositoryProvider).watchLastMonthsTotals(month);
     });
 
 /// Gasto acumulado de una categoría en el mes seleccionado.

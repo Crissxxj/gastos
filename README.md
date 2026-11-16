@@ -6,7 +6,7 @@ guardan en el teléfono.
 
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Locale:** español (`es`)
-- **Estado:** Fase 5 completada (base de datos + navegación + temas + movimientos e historial + Inicio + Categorías)
+- **Estado:** Fase 6 completada (base de datos + navegación + temas + movimientos e historial + Inicio + Categorías + Estadísticas)
 
 ## Documentación del proyecto
 

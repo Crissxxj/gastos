@@ -161,6 +161,14 @@ class TransactionRepository {
 
   /// Total de gastos por categoría de un mes (gráfico circular).
   Future<Map<int, int>> getSpendingByCategory(DateTime month) async {
+    return watchSpendingByCategory(month).first;
+  }
+
+  /// Gasto por categoría de un mes, en tiempo real.
+  ///
+  /// Es la versión en streaming de [getSpendingByCategory]: la pantalla de
+  /// estadísticas se refresca sola cuando se añade o se borra un movimiento.
+  Stream<Map<int, int>> watchSpendingByCategory(DateTime month) {
     final (start, end) = monthRange(month);
     final sum = _db.transactions.amountCents.sum();
 
@@ -173,12 +181,12 @@ class TransactionRepository {
       )
       ..groupBy([_db.transactions.categoryId]);
 
-    final rows = await query.get();
-
-    return {
-      for (final row in rows)
-        row.read(_db.transactions.categoryId)!: row.read(sum) ?? 0,
-    };
+    return query.watch().map((rows) {
+      return {
+        for (final row in rows)
+          row.read(_db.transactions.categoryId)!: row.read(sum) ?? 0,
+      };
+    });
   }
 
   /// Totales por mes de los últimos [count] meses (gráfico de barras).
@@ -189,58 +197,66 @@ class TransactionRepository {
     DateTime referenceMonth, {
     int count = AppConstants.statsMonths,
   }) async {
+    return watchLastMonthsTotals(referenceMonth, count: count).first;
+  }
+
+  /// Totales por mes de los últimos [count] meses, en tiempo real.
+  Stream<List<MonthlyTotals>> watchLastMonthsTotals(
+    DateTime referenceMonth, {
+    int count = AppConstants.statsMonths,
+  }) {
     final start = DateTime(referenceMonth.year, referenceMonth.month - (count - 1));
     final end = DateTime(referenceMonth.year, referenceMonth.month + 1);
 
     // `date` se guarda como unix epoch en segundos: se convierte a hora local
     // antes de agrupar por mes para no desplazar los meses por zona horaria.
     // Ojo: drift convierte los nombres de columna a snake_case (`amount_cents`).
-    final rows = await _db
-        .customSelect(
-          "SELECT strftime('%Y-%m', datetime(date, 'unixepoch', 'localtime')) "
-          "AS period, type AS type, SUM(amount_cents) AS total "
-          'FROM transactions '
-          'WHERE date >= ? AND date < ? '
-          'GROUP BY period, type',
-          variables: [
-            Variable.withDateTime(start),
-            Variable.withDateTime(end),
-          ],
-          readsFrom: {_db.transactions},
-        )
-        .get();
+    final query = _db.customSelect(
+      "SELECT strftime('%Y-%m', datetime(date, 'unixepoch', 'localtime')) "
+      "AS period, type AS type, SUM(amount_cents) AS total "
+      'FROM transactions '
+      'WHERE date >= ? AND date < ? '
+      'GROUP BY period, type',
+      variables: [
+        Variable.withDateTime(start),
+        Variable.withDateTime(end),
+      ],
+      readsFrom: {_db.transactions},
+    );
 
-    final byPeriod = <String, MonthlyTotals>{};
-    for (var i = count - 1; i >= 0; i--) {
-      final month = DateTime(referenceMonth.year, referenceMonth.month - i);
-      byPeriod[_periodKey(month)] = MonthlyTotals(
-        month: month,
-        incomeCents: 0,
-        expenseCents: 0,
-      );
-    }
+    return query.watch().map((rows) {
+      final byPeriod = <String, MonthlyTotals>{};
+      for (var i = count - 1; i >= 0; i--) {
+        final month = DateTime(referenceMonth.year, referenceMonth.month - i);
+        byPeriod[_periodKey(month)] = MonthlyTotals(
+          month: month,
+          incomeCents: 0,
+          expenseCents: 0,
+        );
+      }
 
-    for (final row in rows) {
-      final period = row.read<String>('period');
-      final type = row.read<String>('type');
-      final total = row.read<int>('total');
-      final current = byPeriod[period];
-      if (current == null) continue;
+      for (final row in rows) {
+        final period = row.read<String>('period');
+        final type = row.read<String>('type');
+        final total = row.read<int>('total');
+        final current = byPeriod[period];
+        if (current == null) continue;
 
-      byPeriod[period] = type == TransactionType.income.value
-          ? MonthlyTotals(
-              month: current.month,
-              incomeCents: total,
-              expenseCents: current.expenseCents,
-            )
-          : MonthlyTotals(
-              month: current.month,
-              incomeCents: current.incomeCents,
-              expenseCents: total,
-            );
-    }
+        byPeriod[period] = type == TransactionType.income.value
+            ? MonthlyTotals(
+                month: current.month,
+                incomeCents: total,
+                expenseCents: current.expenseCents,
+              )
+            : MonthlyTotals(
+                month: current.month,
+                incomeCents: current.incomeCents,
+                expenseCents: total,
+              );
+      }
 
-    return byPeriod.values.toList();
+      return byPeriod.values.toList();
+    });
   }
 
   /// Gasto acumulado de una categoría en un mes (progreso del presupuesto).
