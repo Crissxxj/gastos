@@ -1,8 +1,22 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Firma de release: si existe android/key.properties (no versionado, ver
+// android/.gitignore) se firma con esa clave; si no, el release cae a la
+// firma de debug para que la app siempre compile en cualquier máquina.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) {
+        FileInputStream(file).use { load(it) }
+    }
+}
+val hasReleaseKeystore = keystoreProperties.containsKey("keyAlias")
 
 android {
     namespace = "com.awachipipi.gastos"
@@ -27,10 +41,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Configurar la firma de release antes de publicar (ver §10 del documento).
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                // Sin clave de release disponible: se firma con la de debug
+                // para que la app siempre compile (no publicar así).
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 }

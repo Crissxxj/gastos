@@ -238,6 +238,56 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
+## 10b. Pendientes técnicos (post-Fase 8)
+
+Mejoras de empaquetado y respaldo hechas **con autorización del usuario** una
+vez cerradas las 8 fases del documento. **131 tests** y `flutter analyze` sin errores.
+
+### CSV con presupuestos
+
+| Tema | Decisión |
+|---|---|
+| **El CSV ahora incluye los presupuestos** | El histórico exportado sirve de respaldo completo: después de los movimientos se añade una fila por presupuesto con el **mismo esquema**: Fecha = mes `MM/yyyy`, Tipo = `Presupuesto`, Monto = límite, Nota = vacía |
+| **`CsvExportService` recibe también `budgets`** | Constructor con `required this.budgets` (`BudgetRepository`) y provider `csvExportServiceProvider` pasando `budgets: ref.watch(budgetRepositoryProvider)` |
+| **`BudgetRepository.getAll()` nuevo** | No existía (solo había consultas por mes): se añade, ordenado por año, mes y categoría |
+| **Orden de las filas** | Movimientos en orden cronológico y, al final, todos los presupuestos ordenados por mes |
+
+### Icono adaptativo
+
+| Tema | Decisión |
+|---|---|
+| **Adaptive icon (Android 8+)** | `res/mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_round.xml` con `<adaptive-icon>`: background = color `#00696D` (`values/colors.xml`) y foreground = PNG con el `$` blanco centrado (~40 % del canvas, dentro de la zona segura del icono adaptativo) |
+| **Foregrounds por densidad** | mdpi 108, hdpi 162, xhdpi 216, xxhdpi 324, xxxhdpi 432 px, generados con .NET `System.Drawing` (misma técnica del §10), sin dependencias nuevas |
+| **Manifest** | Se añade `android:roundIcon="@mipmap/ic_launcher_round"`; los PNG `ic_launcher.png` previos siguen sirviendo para Android < 8 |
+| **Verificado en emulador** | El launcher muestra el icono teal con el glifo blanco; el APK contiene `mipmap/ic_launcher_foreground`, `color/ic_launcher_background` y ambos XML adaptativos |
+
+### Firma de release
+
+| Tema | Decisión |
+|---|---|
+| **Keystore propio** | `android/keystore/gastos-release.keystore` (PKCS12, RSA 2048, validez 10.000 días), alias `gastos`, generado con el `keytool` del JDK 25 |
+| **Contraseñas** | `gastos2026` para store y key (queda anotada aquí a propósito: es un proyecto personal; **no** se sube al repo) |
+| **`android/key.properties` no versionado** | Guarda alias, contraseñas y `storeFile`; `.gitignore` de `android/` ya excluía `key.properties` y `**/*.keystore` |
+| **Gradle condicional** | `build.gradle.kts` carga `key.properties` si existe y crea el `signingConfig` release; si no existe, el release **cae a la firma de debug** para que la app compile en cualquier máquina (no publicar así) |
+| **Ruta del keystore** | `storeFile` se resuelve con `rootProject.file(...)` porque el `file(...)` del módulo `app` resuelve relativo a `android/app/` y no encontraba el keystore |
+| **APK generado** | `flutter build apk --release` → `app-release.apk` (62,3 MB), firma verificada con `apksigner verify` (V2, certificado `CN=Gastos`) |
+
+### Verificación en emulador (build release)
+
+| Verificación | Resultado |
+|---|---|
+| Instalación | Requiere **desinstalar antes** el debug: al cambiar de firma Android rechaza la actualización (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) |
+| Registro de gasto y presupuesto | Gasto de $3,50 en Comida y presupuesto de $10,00 creados desde la UI del release; Inicio muestra `-$3,50` y Presupuestos `$3,50 de $10,00 (35 %)` |
+| Exportar CSV | La hoja de compartir abre con `gastos.csv` generándose sin errores con un presupuesto en la base: el cableado del provider con `budgets` funciona |
+| Contenido del CSV | Cubierto por los tests unitarios (el build release no es inspeccionable con `run-as` ni con `adb root` en imágenes de producción) |
+| Logcat | Sin errores de la app (solo avisos del sistema durante la instalación) |
+| Icono | Teal `#00696D` + glifo blanco confirmados por análisis de píxeles del launcher |
+
+> **Nota:** al reinstalar se pierde el estado local (tema vuelve a "Del sistema").
+> Es el comportamiento esperado tras un cambio de firma.
+
+---
+
 ## 11. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
@@ -268,3 +318,4 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 | 6 | ✅ Completada | Gráfico circular de gastos por categoría con leyenda y porcentajes, gráfico de barras de ingresos vs gastos de los últimos 6 meses, texto con la categoría en la que más se gastó, porcentajes que suman 100 y actualización en vivo, **95 tests** y `flutter analyze` sin errores |
 | 7 | ✅ Completada | Listado de presupuestos por categoría con barra de progreso (verde < 70 %, amarillo 70-99 %, rojo ≥ 100 %), alta/edición/borrado del límite, notificaciones locales del 80 % y del 100 % con permiso `POST_NOTIFICATIONS`, **107 tests** y `flutter analyze` sin errores |
 | 8 | ✅ Completada | Ajustes: moneda configurable (símbolo, decimales 0-2, posición), tema persistente claro/oscuro/sistema, exportación a CSV con hoja de compartir, borrado de todos los datos con doble confirmación, icono de la app, **129 tests** y `flutter analyze` sin errores |
+| — | ✅ Pendientes técnicos | Post-Fase 8, con autorización del usuario: CSV con presupuestos, icono adaptativo y **APK release firmado** (`app-release.apk`, verificado con `apksigner`). **131 tests** y `flutter analyze` sin errores. Ver NOTAS.md §10b |

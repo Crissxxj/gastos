@@ -16,6 +16,20 @@ class BudgetRepository {
 
   final AppDatabase _db;
 
+  /// Todos los presupuestos, ordenados por mes.
+  ///
+  /// Se usa al exportar el histórico a CSV (§7.7).
+  Future<List<Budget>> getAll() async {
+    final rows = await (_db.select(_db.budgets)
+          ..orderBy([
+            (b) => OrderingTerm.asc(b.year),
+            (b) => OrderingTerm.asc(b.month),
+            (b) => OrderingTerm.asc(b.categoryId),
+          ]))
+        .get();
+    return rows;
+  }
+
   /// Presupuestos de un mes.
   Stream<List<Budget>> watchMonth(DateTime month) =>
       (_db.select(_db.budgets)

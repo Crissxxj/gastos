@@ -11,6 +11,7 @@ final csvExportServiceProvider = Provider<CsvExportService>((ref) {
   return CsvExportService(
     transactions: ref.watch(transactionRepositoryProvider),
     categories: ref.watch(categoryRepositoryProvider),
+    budgets: ref.watch(budgetRepositoryProvider),
   );
 });
 

@@ -6,7 +6,7 @@ guardan en el teléfono.
 
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Locale:** español (`es`)
-- **Estado:** Fase 8 completada — app terminada (movimientos, historial, Inicio, Categorías, Estadísticas, Presupuestos con alertas, Ajustes con exportación CSV)
+- **Estado:** Fase 8 completada + pendientes técnicos (CSV con presupuestos, icono adaptativo y APK release firmado) — app terminada
 
 ## Documentación del proyecto
 
@@ -49,5 +49,10 @@ flutter build apk --release
 
 - `compileSdk = 37` es obligatorio: `flutter_local_notifications` 23+ lo exige.
 - El *desugaring* de biblioteca core está habilitado (`desugar_jdk_libs:2.1.4`).
-- La firma de release usa la clave de debug; hay que configurar un `keystore`
-  antes de publicar (el `.keystore` y `key.properties` están en `.gitignore`).
+- **Firma de release:** `android/keystore/gastos-release.keystore` (alias `gastos`,
+  contraseñas en `android/key.properties`, no versionados). Si `key.properties`
+  no existe, el build de release cae a la firma de debug. Ver NOTAS.md §10b.
+- **Icono adaptativo** (Android 8+): `mipmap-anydpi-v26/` con background de color
+  y foreground PNG; los `ic_launcher.png` previos cubren Android < 8.
+- El CSV exportado incluye los movimientos **y los presupuestos** (filas con
+  tipo `Presupuesto`, mes `MM/yyyy`).

@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/constants.dart';
 import '../core/formatters.dart';
+import '../data/repositories/budget_repository.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/transaction_repository.dart';
 
@@ -12,14 +13,21 @@ import '../data/repositories/transaction_repository.dart';
 ///
 /// El archivo usa separador `;` y **UTF-8 con BOM**: es lo que espera Excel
 /// en español, que si no rompe los acentos (ver NOTAS.md §4).
+///
+/// Además de los movimientos incluye los **presupuestos**, para que el CSV
+/// sirva de respaldo completo (NOTAS.md §10). Las filas de presupuesto usan
+/// el mismo esquema: la fecha es el mes en formato `MM/yyyy` y el tipo es
+/// `Presupuesto`.
 class CsvExportService {
   CsvExportService({
     required this.transactions,
     required this.categories,
+    required this.budgets,
   });
 
   final TransactionRepository transactions;
   final CategoryRepository categories;
+  final BudgetRepository budgets;
 
   /// Nombre del archivo generado.
   static const String fileName = 'gastos.csv';
@@ -52,12 +60,15 @@ class CsvExportService {
   }
 
   /// Filas del CSV (sin la cabecera), en orden cronológico.
+  ///
+  /// Los movimientos van primero y, al final, los presupuestos de todos los
+  /// meses que tengan uno.
   Future<List<List<String>>> buildRows() async {
     final movements = await transactions.getAll();
     final all = await categories.getAll();
     final names = {for (final category in all) category.id: category.name};
 
-    return [
+    final rows = [
       for (final movement in movements)
         [
           Formatters.shortDate(movement.date),
@@ -67,5 +78,21 @@ class CsvExportService {
           movement.note ?? '',
         ],
     ];
+
+    for (final budget in await budgets.getAll()) {
+      rows.add([
+        _monthKey(budget.year, budget.month),
+        'Presupuesto',
+        names[budget.categoryId] ?? 'Otros',
+        Formatters.money(budget.limitCents),
+        '',
+      ]);
+    }
+
+    return rows;
   }
+
+  /// Mes de un presupuesto en formato `MM/yyyy`.
+  static String _monthKey(int year, int month) =>
+      '${month.toString().padLeft(2, '0')}/$year';
 }
