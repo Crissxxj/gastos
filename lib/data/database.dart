@@ -1,8 +1,5 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-// `material.dart` exporta un `Table` y un `Column` (widgets) que chocan con
-// los nombres homónimos de drift.
-import 'package:flutter/material.dart' hide Column, Table;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/constants.dart';
@@ -127,26 +124,13 @@ class AppDatabase extends _$AppDatabase {
   /// Categorías iniciales: 8 de gasto y 4 de ingreso, cada tipo con su
   /// categoría protegida "Otros" (§6).
   Future<void> _insertDefaultCategories() async {
-    final entries = <({String name, IconData icon, Color color})>[
-      (name: 'Comida', icon: Icons.restaurant, color: CategoryVisuals.colorPalette[2]),
-      (name: 'Transporte', icon: Icons.directions_bus, color: CategoryVisuals.colorPalette[7]),
-      (name: 'Estudios', icon: Icons.school, color: CategoryVisuals.colorPalette[8]),
-      (name: 'Ocio', icon: Icons.sports_esports, color: CategoryVisuals.colorPalette[9]),
-      (name: 'Servicios', icon: Icons.bolt, color: CategoryVisuals.colorPalette[3]),
-      (name: 'Salud', icon: Icons.medical_services, color: CategoryVisuals.colorPalette[0]),
-      (name: 'Ropa', icon: Icons.checkroom, color: CategoryVisuals.colorPalette[1]),
-      (name: CategoryVisuals.otherName, icon: Icons.more_horiz, color: CategoryVisuals.colorPalette[10]),
-      (name: 'Mesada', icon: Icons.account_balance_wallet, color: CategoryVisuals.colorPalette[5]),
-      (name: 'Sueldo', icon: Icons.work, color: CategoryVisuals.colorPalette[4]),
-      (name: 'Freelance', icon: Icons.laptop_mac, color: CategoryVisuals.colorPalette[6]),
-      (name: CategoryVisuals.otherName, icon: Icons.more_horiz, color: CategoryVisuals.colorPalette[11]),
-    ];
+    final entries = CategoryVisuals.defaultCategories;
 
     await batch((batch) {
       batch.insertAll(
         categories,
         [
-          for (final entry in entries.take(8))
+          for (final entry in entries.take(CategoryVisuals.defaultExpenseCount))
             CategoriesCompanion.insert(
               name: entry.name,
               iconCode: entry.icon.codePoint,
@@ -154,7 +138,7 @@ class AppDatabase extends _$AppDatabase {
               type: TransactionType.expense.value,
               isDefault: const Value(true),
             ),
-          for (final entry in entries.skip(8))
+          for (final entry in entries.skip(CategoryVisuals.defaultExpenseCount))
             CategoriesCompanion.insert(
               name: entry.name,
               iconCode: entry.icon.codePoint,

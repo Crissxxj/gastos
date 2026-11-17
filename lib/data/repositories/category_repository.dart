@@ -95,6 +95,7 @@ class CategoryRepository {
     required int iconCode,
     required int colorValue,
     required TransactionType type,
+    bool isDefault = false,
   }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw const InvalidCategoryNameException();
@@ -106,6 +107,7 @@ class CategoryRepository {
         iconCode: iconCode,
         colorValue: colorValue,
         type: type.value,
+        isDefault: Value(isDefault),
       ),
     );
   }
@@ -159,6 +161,43 @@ class CategoryRepository {
       await (_db.delete(_db.budgets)..where((b) => b.categoryId.equals(id))).go();
       await (_db.delete(_db.categories)..where((c) => c.id.equals(id))).go();
     });
+  }
+
+  /// Restaura las categorías por defecto (§7.7, "borrar todos los datos").
+  ///
+  /// Borra las categorías creadas por el usuario (sus movimientos pasan al
+  /// "Otros" del mismo tipo) y vuelve a insertar las categorías por defecto
+  /// que falten.
+  Future<void> restoreDefaults() async {
+    final custom = await (_db.select(
+      _db.categories,
+    )..where((c) => c.isDefault.equals(false))).get();
+
+    for (final category in custom) {
+      await delete(category.id);
+    }
+
+    final existing = {
+      for (final category in await getAll()) '${category.type}:${category.name}',
+    };
+
+    final defaults = CategoryVisuals.defaultCategories;
+    for (var i = 0; i < defaults.length; i++) {
+      final entry = defaults[i];
+      final type = i < CategoryVisuals.defaultExpenseCount
+          ? TransactionType.expense
+          : TransactionType.income;
+
+      if (existing.contains('${type.value}:${entry.name}')) continue;
+
+      await create(
+        name: entry.name,
+        iconCode: entry.icon.codePoint,
+        colorValue: CategoryVisuals.colorToValue(entry.color),
+        type: type,
+        isDefault: true,
+      );
+    }
   }
 
   /// Comprueba que no exista otra categoría con el mismo nombre en el tipo.

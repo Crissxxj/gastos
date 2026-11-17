@@ -5,6 +5,9 @@ abstract final class AppConstants {
   /// Nombre visible de la app.
   static const String appName = 'Gastos';
 
+  /// Versión de la app (se muestra en Ajustes).
+  static const String appVersion = '1.0.0';
+
   /// Locale de toda la interfaz.
   static const String locale = 'es';
 
@@ -124,6 +127,30 @@ abstract final class CategoryVisuals {
   static final Map<int, IconData> _iconsByCodePoint = {
     for (final icon in iconSet) icon.codePoint: icon,
   };
+
+  /// Categorías por defecto: 8 de gasto y 4 de ingreso, cada tipo con su
+  /// categoría protegida "Otros" (§6).
+  ///
+  /// Los colores son los de [colorPalette]: los índices no se pueden usar en
+  /// una lista `const`.
+  static const List<({String name, IconData icon, Color color})>
+  defaultCategories = [
+    (name: 'Comida', icon: Icons.restaurant, color: Color(0xFFFB8C00)),
+    (name: 'Transporte', icon: Icons.directions_bus, color: Color(0xFF1E88E5)),
+    (name: 'Estudios', icon: Icons.school, color: Color(0xFF3949AB)),
+    (name: 'Ocio', icon: Icons.sports_esports, color: Color(0xFF8E24AA)),
+    (name: 'Servicios', icon: Icons.bolt, color: Color(0xFFF9A825)),
+    (name: 'Salud', icon: Icons.medical_services, color: Color(0xFFE53935)),
+    (name: 'Ropa', icon: Icons.checkroom, color: Color(0xFFEC407A)),
+    (name: 'Otros', icon: Icons.more_horiz, color: Color(0xFF546E7A)),
+    (name: 'Mesada', icon: Icons.account_balance_wallet, color: Color(0xFF00897B)),
+    (name: 'Sueldo', icon: Icons.work, color: Color(0xFF43A047)),
+    (name: 'Freelance', icon: Icons.laptop_mac, color: Color(0xFF00ACC1)),
+    (name: 'Otros', icon: Icons.more_horiz, color: Color(0xFF6D4C41)),
+  ];
+
+  /// Cuántas categorías por defecto son de gasto (las primeras de la lista).
+  static const int defaultExpenseCount = 8;
 
   /// Convierte un color al entero persistido (ARGB de 32 bits).
   static int colorToValue(Color color) => color.toARGB32();

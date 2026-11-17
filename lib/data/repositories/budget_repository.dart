@@ -80,6 +80,11 @@ class BudgetRepository {
         .go();
   }
 
+  /// Elimina todos los presupuestos (borrado de datos, §7.7).
+  Future<void> deleteAll() async {
+    await _db.delete(_db.budgets).go();
+  }
+
   /// Marca qué umbrales ya fueron notificados (§7.5).
   ///
   /// Evita repetir la notificación del 80 % o del 100 % en cada nuevo gasto.

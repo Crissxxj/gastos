@@ -10,6 +10,7 @@ import '../screens/categories/categories_screen.dart';
 import '../screens/categories/category_form_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/settings/settings_screen.dart';
 import '../screens/stats/stats_screen.dart';
 
 /// Router principal: 4 pestañas preservando el estado de cada una.
@@ -100,6 +101,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => BudgetFormScreen(
           categoryId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
+      ),
+      // Ajustes: fuera del shell, sin barra inferior.
+      GoRoute(
+        path: '/ajustes',
+        name: 'ajustes',
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );

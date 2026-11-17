@@ -39,6 +39,7 @@ class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
               if (value == 'categorias') context.push('/categorias');
+              if (value == 'ajustes') context.push('/ajustes');
             },
             itemBuilder: (context) => const [
               PopupMenuItem(
@@ -48,6 +49,16 @@ class HomeScreen extends ConsumerWidget {
                     Icon(Icons.category_outlined),
                     SizedBox(width: 12),
                     Text('Categorías'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'ajustes',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings_outlined),
+                    SizedBox(width: 12),
+                    Text('Ajustes'),
                   ],
                 ),
               ),

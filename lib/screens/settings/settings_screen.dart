@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/constants.dart';
+import '../../providers/service_providers.dart';
+import '../../providers/settings_provider.dart';
+
+/// Pantalla de Ajustes: moneda, tema, exportación a CSV y borrado de datos
+/// (§7.7).
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _symbolController = TextEditingController();
+  bool _exporting = false;
+
+  @override
+  void dispose() {
+    _symbolController.dispose();
+    super.dispose();
+  }
+
+  /// Guarda unos ajustes nuevos.
+  Future<void> _save(AppSettings settings) async {
+    await ref.read(settingsProvider.notifier).save(settings);
+  }
+
+  /// Exporta el histórico a CSV y abre la hoja de compartir (§7.7).
+  Future<void> _exportCsv() async {
+    setState(() => _exporting = true);
+
+    try {
+      final file = await ref.read(csvExportServiceProvider).export();
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: 'Gastos',
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo exportar el CSV: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  /// Borra todos los datos, con doble confirmación (§7.7).
+  Future<void> _deleteAllData() async {
+    final first = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Borrar todos los datos?'),
+        content: const Text(
+          'Se borrarán todos los movimientos y presupuestos, y las categorías '
+          'vuelven a las de por defecto. Los ajustes se conservan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+
+    if (first != true || !mounted) return;
+
+    final second = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Seguro?'),
+        content: const Text(
+          'Esta acción no se puede deshacer. ¿Quieres borrar todos los datos?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('Borrar todo'),
+          ),
+        ],
+      ),
+    );
+
+    if (second != true || !mounted) return;
+
+    try {
+      await ref.read(dataResetServiceProvider).reset();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudieron borrar los datos: $error')),
+        );
+      }
+      return;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Se borraron todos los datos')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final settings = ref.watch(settingsProvider);
+
+    // El campo del símbolo refleja los ajustes cargados.
+    if (_symbolController.text.isEmpty && settings.currencySymbol.isNotEmpty) {
+      _symbolController.text = settings.currencySymbol;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajustes')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          _SectionTitle('Moneda'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _symbolController,
+              maxLength: 4,
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(
+                labelText: 'Símbolo',
+                hintText: r'$',
+                counterText: '',
+              ),
+              onChanged: (value) => _save(
+                settings.copyWith(currencySymbol: value),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Decimales'),
+            subtitle: Text(
+              settings.decimalDigits == 0
+                  ? 'Sin decimales'
+                  : '${settings.decimalDigits} decimales',
+            ),
+            trailing: DropdownButton<int>(
+              value: settings.decimalDigits,
+              underline: const SizedBox.shrink(),
+              items: const [
+                DropdownMenuItem(value: 0, child: Text('0')),
+                DropdownMenuItem(value: 1, child: Text('1')),
+                DropdownMenuItem(value: 2, child: Text('2')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                _save(settings.copyWith(decimalDigits: value));
+              },
+            ),
+          ),
+          ListTile(
+            title: const Text('Posición del símbolo'),
+            subtitle: Text(
+              settings.symbolAfter ? 'Después del importe' : 'Antes del importe',
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Antes')),
+                ButtonSegment(value: true, label: Text('Después')),
+              ],
+              selected: {settings.symbolAfter},
+              onSelectionChanged: (selection) =>
+                  _save(settings.copyWith(symbolAfter: selection.first)),
+            ),
+          ),
+          const Divider(height: 32),
+          _SectionTitle('Apariencia'),
+          RadioGroup<ThemeMode>(
+            groupValue: settings.themeMode,
+            onChanged: (value) {
+              if (value != null) {
+                _save(settings.copyWith(themeMode: value));
+              }
+            },
+            child: Column(
+              children: [
+                for (final mode in ThemeMode.values)
+                  RadioListTile<ThemeMode>(
+                    value: mode,
+                    title: Text(_themeLabel(mode)),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 32),
+          _SectionTitle('Datos'),
+          ListTile(
+            leading: const Icon(Icons.ios_share),
+            title: const Text('Exportar a CSV'),
+            subtitle: const Text('Comparte todos los movimientos en un archivo'),
+            trailing: _exporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.chevron_right),
+            onTap: _exporting ? null : _exportCsv,
+          ),
+          ListTile(
+            leading: Icon(
+              Icons.delete_forever,
+              color: theme.colorScheme.error,
+            ),
+            title: Text(
+              'Borrar todos los datos',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+            subtitle: const Text('Movimientos, presupuestos y categorías'),
+            onTap: _deleteAllData,
+          ),
+          const Divider(height: 32),
+          _SectionTitle('Acerca de'),
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text(AppConstants.appName),
+            subtitle: Text('Versión ${AppConstants.appVersion}'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Nombre legible de un modo de tema.
+  static String _themeLabel(ThemeMode mode) {
+    return switch (mode) {
+      ThemeMode.light => 'Claro',
+      ThemeMode.dark => 'Oscuro',
+      ThemeMode.system => 'Del sistema',
+    };
+  }
+}
+
+/// Título de una sección de ajustes.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        title,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}

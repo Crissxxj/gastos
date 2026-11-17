@@ -212,7 +212,33 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 10. Estructura
+## 10. Hallazgos técnicos y decisiones de la Fase 8 (Ajustes y cierre)
+
+### Hallazgos técnicos
+
+| Tema | Detalle | Decisión |
+|---|---|---|
+| **`AsyncNotifier` tenía una carrera entre la carga y el guardado** | Guardar los ajustes y cargar las preferencias a la vez hacía que la carga inicial pisara los cambios recién guardados (el test lo detectó) | `SettingsController` es un `Notifier` síncrono: arranca con los valores por defecto, carga las preferencias en segundo plano y **un flag `_changedByUser`** hace que los cambios del usuario ganen a la carga inicial |
+| **`RadioListTile` ya no lleva `groupValue`/`onChanged`** | Flutter 3.47 los agrupa en el widget nuevo `RadioGroup<T>` | Los radios del tema van dentro de un `RadioGroup<ThemeMode>` |
+| **El `update` de Riverpod está reservado** | Sobrescribirlo fallaba el análisis (`invalid_override`) y su uso externo dispara `visible_for_testing` | El método del controlador se llama `save` |
+| **`Notifier` sigue vivo tras el `dispose` del contenedor** | La carga asíncrona intentaba escribir el estado en un provider ya desechado | Se comprueba `ref.mounted` después del `await` (patrón general de Riverpod 3) |
+| **`shared_preferences` es asíncrono aunque use mocks** | `SharedPreferences.getInstance()` devuelve un futuro también en los tests | En los tests se espera unos milisegundos antes de leer el estado |
+| **El CSV para Excel en español** | Con coma como separador, Excel lo abre en una sola columna; sin BOM rompe los acentos | El CSV usa separador `;` y **UTF-8 con BOM** (`addBom: true` de `package:csv`) |
+| **El icono de la app** | `flutter_launcher_icons` sería una dependencia nueva solo para generar 5 PNG | Los iconos se generaron con .NET `System.Drawing` (fondo redondeado del color semilla y signo `$`), sin dependencias nuevas |
+
+### Decisiones de la Fase 8
+
+| Tema | Decisión |
+|---|---|
+| **Moneda configurable** | Símbolo (texto libre, máx. 4), decimales (0-2) y posición del símbolo (antes/después). `Formatters.money` la aplica **globalmente** para que ningún widget tenga que recibir los ajustes en cascada |
+| **Tema persistente** | Claro / Oscuro / Del sistema, guardado en `shared_preferences` junto con la moneda |
+| **Exportar CSV** | Genera `gastos.csv` en el directorio temporal y abre la **hoja de compartir** de Android (`share_plus`), sin permisos de almacenamiento |
+| **Borrar todos los datos** | Doble confirmación; borra movimientos y presupuestos y **restaura las categorías por defecto**. Los ajustes se conservan |
+| **Ajustes fuera del shell** | Ruta `/ajustes`, entrada nueva en el menú de Inicio junto a «Categorías» |
+
+---
+
+## 11. Estructura
 
 - `lib/core/router.dart` contiene también el `AppShell` (barra inferior) para no
   desviar la estructura de carpetas definida en §5 del documento.
@@ -230,7 +256,7 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 
 ---
 
-## 11. Estado de las fases
+## 12. Estado de las fases
 
 | Fase | Estado | Notas |
 |---|---|---|
@@ -241,4 +267,4 @@ Versiones fijadas: `drift 2.35.3`, `drift_flutter 0.3.1`, `sqlite3 3.9.1`,
 | 5 | ✅ Completada | Listado de categorías por tipo (pestañas Gastos/Ingresos), alta y edición con nombre + icono (30 iconos) + color (12 colores), borrado con confirmación y reasignación al "Otros", categoría "Otros" de solo lectura, menú de Categorías en Inicio, **81 tests** y `flutter analyze` sin errores |
 | 6 | ✅ Completada | Gráfico circular de gastos por categoría con leyenda y porcentajes, gráfico de barras de ingresos vs gastos de los últimos 6 meses, texto con la categoría en la que más se gastó, porcentajes que suman 100 y actualización en vivo, **95 tests** y `flutter analyze` sin errores |
 | 7 | ✅ Completada | Listado de presupuestos por categoría con barra de progreso (verde < 70 %, amarillo 70-99 %, rojo ≥ 100 %), alta/edición/borrado del límite, notificaciones locales del 80 % y del 100 % con permiso `POST_NOTIFICATIONS`, **107 tests** y `flutter analyze` sin errores |
-| 8 | ⏳ Pendiente | — |
+| 8 | ✅ Completada | Ajustes: moneda configurable (símbolo, decimales 0-2, posición), tema persistente claro/oscuro/sistema, exportación a CSV con hoja de compartir, borrado de todos los datos con doble confirmación, icono de la app, **129 tests** y `flutter analyze` sin errores |

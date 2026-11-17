@@ -17,6 +17,33 @@ abstract final class Formatters {
 
   static bool _dateSymbolsReady = false;
 
+  // Moneda configurada desde Ajustes (§7.7). Se aplica a toda la app para que
+  // los widgets no tengan que recibir los ajustes en cascada (NOTAS.md §4).
+  static String _currencySymbol = AppConstants.defaultCurrencySymbol;
+  static int _currencyDecimals = 2;
+  static bool _currencySymbolAfter = false;
+
+  /// Aplica los ajustes de moneda de la app.
+  ///
+  /// Si el símbolo viene vacío se usa el de por defecto.
+  static void configureCurrency({
+    required String symbol,
+    required int decimals,
+    required bool symbolAfter,
+  }) {
+    _currencySymbol = symbol.trim().isEmpty
+        ? AppConstants.defaultCurrencySymbol
+        : symbol.trim();
+    _currencyDecimals = decimals.clamp(0, 3);
+    _currencySymbolAfter = symbolAfter;
+  }
+
+  /// Símbolo de moneda configurado.
+  static String get currencySymbol => _currencySymbol;
+
+  /// Decimales configurados para el dinero.
+  static int get currencyDecimals => _currencyDecimals;
+
   /// Garantiza que los símbolos de fecha de `intl` estén registrados.
   ///
   /// `initializeDateFormatting` registra los datos de **todos** los locales de
@@ -31,21 +58,28 @@ abstract final class Formatters {
   }
 
   /// Formatea un monto en centavos, por ejemplo `123456` → `$1.234,56`.
+  ///
+  /// Usa el formato configurado en Ajustes (símbolo, decimales y posición).
   static String money(
     int cents, {
-    String symbol = AppConstants.defaultCurrencySymbol,
-    bool symbolAfter = false,
+    String? symbol,
+    bool? symbolAfter,
+    int? decimals,
   }) {
     final negative = cents < 0;
     final absolute = cents.abs();
     final units = _units.format(absolute ~/ 100);
-    final decimals = (absolute % 100).toString().padLeft(2, '0');
-    final amount = '$units,$decimals';
+    final digits = (decimals ?? _currencyDecimals).clamp(0, 3);
+    final fraction = digits == 0
+        ? ''
+        : ',${(absolute % 100).toString().padLeft(2, '0').substring(0, digits)}';
+    final amount = '$units$fraction';
 
-    if (symbolAfter) {
-      return negative ? '-$amount $symbol' : '$amount $symbol';
+    final sym = symbol ?? _currencySymbol;
+    if (symbolAfter ?? _currencySymbolAfter) {
+      return negative ? '-$amount $sym' : '$amount $sym';
     }
-    return negative ? '-$symbol$amount' : '$symbol$amount';
+    return negative ? '-$sym$amount' : '$sym$amount';
   }
 
   /// Mes y año, por ejemplo `septiembre de 2026`.

@@ -277,6 +277,15 @@ class TransactionRepository {
     return row.read(sum) ?? 0;
   }
 
+  /// Todos los movimientos, del más antiguo al más reciente (exportación CSV).
+  Future<List<Transaction>> getAll() =>
+      (_db.select(_db.transactions)
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.date),
+              (t) => OrderingTerm.asc(t.id),
+            ]))
+          .get();
+
   /// Un movimiento concreto, o `null` si no existe.
   Future<Transaction?> getById(int id) =>
       (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
@@ -335,6 +344,11 @@ class TransactionRepository {
           ..where((t) => t.id.equals(id)))
         .go();
     if (deleted == 0) throw TransactionNotFoundException(id);
+  }
+
+  /// Elimina todos los movimientos (borrado de datos, §7.7).
+  Future<void> deleteAll() async {
+    await _db.delete(_db.transactions).go();
   }
 
   /// Reinserta un movimiento eliminado (usado por el "deshacer" del historial).

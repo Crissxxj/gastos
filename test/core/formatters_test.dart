@@ -28,8 +28,72 @@ void main() {
     });
   });
 
-  group('Formatters.parseCents', () {
-    test('convierte el texto a centavos con aritmética entera', () {
+  group('Formatters.configureCurrency', () {
+    tearDown(() {
+      // La moneda es global: se deja como estaba.
+      Formatters.configureCurrency(
+        symbol: r'$',
+        decimals: 2,
+        symbolAfter: false,
+      );
+    });
+
+    test('usa el símbolo configurado', () {
+      Formatters.configureCurrency(
+        symbol: '€',
+        decimals: 2,
+        symbolAfter: false,
+      );
+
+      expect(Formatters.money(1234), '€12,34');
+      expect(Formatters.currencySymbol, '€');
+    });
+
+    test('admite el símbolo detrás del importe', () {
+      Formatters.configureCurrency(
+        symbol: '€',
+        decimals: 2,
+        symbolAfter: true,
+      );
+
+      expect(Formatters.money(1234), '12,34 €');
+    });
+
+    test('permite 0 decimales', () {
+      Formatters.configureCurrency(
+        symbol: r'$',
+        decimals: 0,
+        symbolAfter: false,
+      );
+
+      expect(Formatters.money(1234), r'$12');
+      expect(Formatters.money(1239), r'$12');
+      expect(Formatters.money(123456), r'$1.234');
+    });
+
+    test('permite 1 decimal', () {
+      Formatters.configureCurrency(
+        symbol: r'$',
+        decimals: 1,
+        symbolAfter: false,
+      );
+
+      expect(Formatters.money(1234), r'$12,3');
+      expect(Formatters.money(1230), r'$12,3');
+    });
+
+    test('un símbolo vacío usa el de por defecto', () {
+      Formatters.configureCurrency(
+        symbol: '   ',
+        decimals: 2,
+        symbolAfter: false,
+      );
+
+      expect(Formatters.currencySymbol, r'$');
+    });
+  });
+
+  group('Formatters.parseCents', () {    test('convierte el texto a centavos con aritmética entera', () {
       expect(Formatters.parseCents('12'), 1200);
       expect(Formatters.parseCents('12.34'), 1234);
       expect(Formatters.parseCents('12,34'), 1234);
