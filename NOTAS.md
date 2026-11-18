@@ -321,6 +321,7 @@ vez cerradas las 8 fases del documento. **131 tests** y `flutter analyze` sin er
 | — | ✅ Pendientes técnicos | Post-Fase 8, con autorización del usuario: CSV con presupuestos, icono adaptativo y **APK release firmado** (`app-release.apk`, verificado con `apksigner`). **131 tests** y `flutter analyze` sin errores. Ver NOTAS.md §10b |
 | 9 | ✅ Completada | Migración a la nube (autorizada por el usuario, supera el §12 local del documento original): Firebase Auth (Google + correo/contraseña), Firestore por usuario, bloqueo con huella/PIN, reglas de seguridad, ids `String`, **104 tests** con repos en memoria |
 | 10 | ✅ Completada | Botón de quitar movimiento en Inicio e Historial, sección **Deudas** (pendiente/vencido/pagada, prioridad, días para pagar), icono nuevo con billetera, **104 tests** y `flutter analyze` sin errores |
+| 11 | ✅ Completada | Carga sin quedadas: esqueletos de carga en vez de ruedita, timeout de 12 s con estado de error y botón Reintentar, caché en disco de Firestore (arranque instantáneo y uso sin internet) y tiempo límite en el bloqueo biométrico, **104 tests** y `flutter analyze` sin errores |
 
 ---
 
@@ -404,4 +405,40 @@ usa **Firebase Auth + Firestore**, con privacidad por cuenta.
 - Icono nuevo: arte de billetera del usuario (`icono_app.png`, recortado
   automáticamente), foregrounds adaptativos por densidad y color de fondo
   negro (`#000000`).
+
+---
+
+## 15. Fase 11: carga sin rueditas y sin bloqueos (nov-2026)
+
+El usuario reportó que "todo sale cargando y se queda así". Causas y arreglo:
+
+### Qué pasaba
+
+1. Las pantallas mostraban un `CircularProgressIndicator` **sin límite de
+   tiempo**: si Firestore no contestaba (sin internet, reglas sin publicar,
+   red lenta), la ruedita se quedaba girando para siempre.
+2. Firestore solo mantenía **caché en memoria**: en cada arranque había que
+   volver a descargar todo, y sin conexión no había nada que mostrar.
+3. El bloqueo biométrico podía quedar esperando al sistema indefinidamente.
+
+### Qué se hizo
+
+- **`lib/widgets/skeleton.dart`**: esqueletos de carga con la forma real de lo
+  que va a aparecer (resumen, filas de movimiento, tarjetas, chips). El
+  barrido de luz es de **una sola pasada** (no infinito) para que los tests
+  puedan seguir usando `pumpAndSettle`.
+- **`lib/core/cloud_async.dart`**: `withInitialTimeout()` (12 s) en todos los
+  streams de la nube. Si no llega el primer dato, la pantalla pasa a un
+  estado de error **amigable** con botón **Reintentar**
+  (`CloudErrorState`), en vez de quedarse cargando. El stream no se cierra:
+  si más tarde llegan datos, la pantalla se recupera sola.
+- **Caché en disco de Firestore** (`main.dart`):
+  `settings = Settings(persistenceEnabled: true, cacheSizeBytes: UNLIMITED)`.
+  La app abre al instante con los datos descargados y funciona sin internet;
+  al volver la red, sincroniza sola.
+- **Bloqueo biométrico con tiempo límite** (45 s) para que la pantalla de
+  bloqueo nunca se quede esperando al sistema.
+- Se mantienen las rueditas pequeñas **dentro de los botones** (guardar,
+  exportar): esas son acciones del usuario, no cargas de contenido.
+
 

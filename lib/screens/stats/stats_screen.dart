@@ -8,6 +8,7 @@ import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/month_selector.dart';
 import '../../widgets/monthly_bar_chart.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/spending_pie_chart.dart';
 
 /// Pantalla de Estadísticas: gráfico circular de gastos por categoría,
@@ -184,15 +185,22 @@ class _TopCategoryText extends StatelessWidget {
   }
 }
 
-/// Marcador de carga dentro de una tarjeta.
+/// Marcador de carga dentro de una tarjeta (esqueleto, Fase 11).
 class _Loading extends StatelessWidget {
   const _Loading();
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      height: 220,
-      child: Center(child: CircularProgressIndicator()),
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonBox(width: 120, height: 14),
+          SizedBox(height: 16),
+          SkeletonBox(width: double.infinity, height: 160, radius: 12),
+        ],
+      ),
     );
   }
 }

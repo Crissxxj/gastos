@@ -6,6 +6,7 @@ import '../../core/constants.dart';
 import '../../data/models.dart';
 import '../../providers/category_providers.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 
 /// Listado de categorías, separado por tipo, con crear, editar y eliminar
 /// (§7.6).
@@ -60,11 +61,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
               ),
           ],
         ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const EmptyState(
-          icon: Icons.error_outline,
-          title: 'No se pudieron cargar las categorías',
-          message: 'Inténtalo de nuevo en un momento.',
+        loading: () => const SkeletonList(count: 8),
+        error: (_, _) => CloudErrorState(
+          onRetry: () => ref.invalidate(categoriesProvider),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(

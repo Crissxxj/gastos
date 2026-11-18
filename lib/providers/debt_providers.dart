@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cloud_async.dart';
 import '../data/models.dart';
 import '../data/repositories/debt_repository.dart';
 import 'auth_providers.dart';
@@ -19,7 +20,7 @@ final debtRepositoryProvider = Provider<DebtRepository>((ref) {
 
 /// Todas las deudas del usuario, en tiempo real.
 final debtsProvider = StreamProvider<List<Debt>>((ref) {
-  return ref.watch(debtRepositoryProvider).watchAll();
+  return withInitialTimeout(ref.watch(debtRepositoryProvider).watchAll());
 });
 
 /// Una deuda concreta, para la pantalla de edición.

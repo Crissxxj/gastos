@@ -9,6 +9,7 @@ import '../../providers/budget_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/month_selector.dart';
 import '../../widgets/summary_card.dart';
 import '../../widgets/transaction_tile.dart';
@@ -47,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !context.mounted) return;
 
     final repository = ref.read(transactionRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
@@ -55,6 +56,7 @@ class HomeScreen extends ConsumerWidget {
     try {
       await repository.delete(transaction.id);
     } catch (_) {
+      if (!context.mounted) return;
       messenger.showSnackBar(
         const SnackBar(content: Text('No se pudo quitar el movimiento')),
       );
@@ -71,6 +73,7 @@ class HomeScreen extends ConsumerWidget {
           );
     }
 
+    if (!context.mounted) return;
     messenger.showSnackBar(
       const SnackBar(content: Text('Movimiento quitado')),
     );
@@ -167,11 +170,7 @@ class HomeScreen extends ConsumerWidget {
         incomeCents: totals.incomeCents,
         expenseCents: totals.expenseCents,
       ),
-      loading: () => const Padding(
-        key: Key('summary-loading'),
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const SkeletonSummaryCard(key: Key('summary-loading')),
       error: (_, _) => const SummaryCard(
         key: Key('summary-card'),
         incomeCents: 0,
@@ -220,11 +219,10 @@ class HomeScreen extends ConsumerWidget {
         ];
       },
       loading: () => const [
-        Padding(
-          key: Key('recent-loading'),
-          padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        SkeletonListTile(),
+        SkeletonListTile(),
+        SkeletonListTile(),
+        SkeletonListTile(),
       ],
       error: (_, _) => const [
         EmptyState(

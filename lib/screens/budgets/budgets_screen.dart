@@ -9,6 +9,7 @@ import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/budget_progress_bar.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/month_selector.dart';
 
 /// Pantalla de Presupuestos: límite del mes y barra de progreso de cada
@@ -73,11 +74,9 @@ class BudgetsScreen extends ConsumerWidget {
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const EmptyState(
-          icon: Icons.error_outline,
-          title: 'No se pudieron cargar los presupuestos',
-          message: 'Inténtalo de nuevo en un momento.',
+        loading: () => const SkeletonList(count: 8),
+        error: (_, _) => CloudErrorState(
+          onRetry: () => ref.invalidate(budgetsForMonthProvider(month)),
         ),
       ),
     );

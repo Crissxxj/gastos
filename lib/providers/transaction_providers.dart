@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cloud_async.dart';
 import '../core/constants.dart';
 import '../data/models.dart';
 import '../data/repositories/transaction_repository.dart';
@@ -44,7 +45,9 @@ final selectedMonthProvider =
 /// Movimientos del mes seleccionado, sin filtros.
 final monthTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
   final month = ref.watch(selectedMonthProvider);
-  return ref.watch(transactionRepositoryProvider).watchMonth(month);
+  return withInitialTimeout(
+    ref.watch(transactionRepositoryProvider).watchMonth(month),
+  );
 });
 
 /// Movimientos del mes seleccionado con los filtros del historial.
@@ -60,19 +63,25 @@ final filteredTransactionsProvider =
 /// Totales de ingresos, gastos y balance del mes seleccionado.
 final monthTotalsProvider = StreamProvider<MonthTotals>((ref) {
   final month = ref.watch(selectedMonthProvider);
-  return ref.watch(transactionRepositoryProvider).watchMonthTotals(month);
+  return withInitialTimeout(
+    ref.watch(transactionRepositoryProvider).watchMonthTotals(month),
+  );
 });
 
 /// Gasto por categoría del mes indicado (gráfico circular).
 final spendingByCategoryProvider =
     StreamProvider.family<Map<String, int>, DateTime>((ref, month) {
-      return ref.watch(transactionRepositoryProvider).watchSpendingByCategory(month);
+      return withInitialTimeout(
+        ref.watch(transactionRepositoryProvider).watchSpendingByCategory(month),
+      );
     });
 
 /// Totales de los últimos 6 meses (gráfico de barras).
 final lastMonthsTotalsProvider =
     StreamProvider.family<List<MonthlyTotals>, DateTime>((ref, month) {
-      return ref.watch(transactionRepositoryProvider).watchLastMonthsTotals(month);
+      return withInitialTimeout(
+        ref.watch(transactionRepositoryProvider).watchLastMonthsTotals(month),
+      );
     });
 
 /// Gasto acumulado de una categoría en el mes seleccionado.

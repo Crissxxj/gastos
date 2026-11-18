@@ -22,17 +22,24 @@ Future<bool> canUseDeviceLock([LocalAuthentication? auth]) async {
 
 /// Intenta autenticar con la biometría o el PIN del teléfono.
 ///
-/// Devuelve `true` si el desbloqueo fue correcto.
-Future<bool> authenticateDeviceLock() async {
+/// Devuelve `true` si el desbloqueo fue correcto. Si el sistema no responde
+/// (por ejemplo, no hay huella configurada), se rinde a los [timeout]
+/// segundos para no dejar la pantalla bloqueada con la ruedita (Fase 11).
+Future<bool> authenticateDeviceLock({
+  Duration timeout = const Duration(seconds: 45),
+}) async {
   final auth = LocalAuthentication();
   try {
-    return await auth.authenticate(
-      localizedReason: 'Usa tu huella, rostro o PIN del teléfono para entrar',
-      options: const AuthenticationOptions(
-        stickyAuth: true,
-        biometricOnly: false,
-      ),
-    );
+    return await auth
+        .authenticate(
+          localizedReason:
+              'Usa tu huella, rostro o PIN del teléfono para entrar',
+          options: const AuthenticationOptions(
+            stickyAuth: true,
+            biometricOnly: false,
+          ),
+        )
+        .timeout(timeout);
   } catch (_) {
     return false;
   }

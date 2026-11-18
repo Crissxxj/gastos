@@ -6,6 +6,7 @@ import '../../core/formatters.dart';
 import '../../data/models.dart';
 import '../../providers/debt_providers.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 
 /// Pantalla de Deudas (Fase 10): quién, cuánto, para cuándo y con qué
 /// prioridad. Ordenadas por prioridad y fecha de pago; las pagadas al final.
@@ -85,11 +86,9 @@ class DebtsScreen extends ConsumerWidget {
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const EmptyState(
-          icon: Icons.error_outline,
-          title: 'No se pudieron cargar las deudas',
-          message: 'Revisa tu conexión e inténtalo de nuevo.',
+        loading: () => const SkeletonList(count: 4),
+        error: (_, _) => CloudErrorState(
+          onRetry: () => ref.invalidate(debtsProvider),
         ),
       ),
     );

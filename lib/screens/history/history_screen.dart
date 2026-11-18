@@ -9,6 +9,7 @@ import '../../providers/budget_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/month_selector.dart';
 import '../../widgets/transaction_tile.dart';
 
@@ -305,11 +306,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   },
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => const EmptyState(
-                icon: Icons.error_outline,
-                title: 'No se pudo cargar el historial',
-                message: 'Inténtalo de nuevo en un momento.',
+              loading: () => const SkeletonList(count: 6),
+              error: (_, _) => CloudErrorState(
+                onRetry: () => ref.invalidate(filteredTransactionsProvider),
               ),
             ),
           ),

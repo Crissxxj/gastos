@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cloud_async.dart';
 import '../data/models.dart';
 import '../data/repositories/budget_repository.dart';
 import '../services/budget_alert_service.dart';
@@ -39,7 +40,9 @@ final budgetAlertServiceProvider = Provider<BudgetAlertService>((ref) {
 /// Presupuestos de un mes, en tiempo real.
 final budgetsForMonthProvider =
     StreamProvider.family<List<Budget>, DateTime>((ref, month) {
-      return ref.watch(budgetRepositoryProvider).watchMonth(month);
+      return withInitialTimeout(
+        ref.watch(budgetRepositoryProvider).watchMonth(month),
+      );
     });
 
 /// Presupuesto de una categoría en el mes seleccionado.

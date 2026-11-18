@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/cloud_async.dart';
 import '../core/constants.dart';
 import '../data/models.dart';
 import '../data/repositories/category_repository.dart';
@@ -20,13 +21,15 @@ final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
 
 /// Todas las categorías, en tiempo real.
 final categoriesProvider = StreamProvider<List<Category>>((ref) {
-  return ref.watch(categoryRepositoryProvider).watchAll();
+  return withInitialTimeout(ref.watch(categoryRepositoryProvider).watchAll());
 });
 
 /// Categorías de un tipo (gasto o ingreso), en tiempo real.
 final categoriesByTypeProvider =
     StreamProvider.family<List<Category>, TransactionType>((ref, type) {
-      return ref.watch(categoryRepositoryProvider).watchByType(type);
+      return withInitialTimeout(
+        ref.watch(categoryRepositoryProvider).watchByType(type),
+      );
     });
 
 /// Una categoría concreta, para la pantalla de presupuesto.
