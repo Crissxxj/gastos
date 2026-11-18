@@ -1,33 +1,25 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/core/constants.dart';
-import 'package:gastos/data/database.dart';
-import 'package:gastos/data/repositories/category_repository.dart';
-import 'package:gastos/data/repositories/transaction_repository.dart';
-import 'package:gastos/providers/database_provider.dart';
 import 'package:gastos/providers/transaction_providers.dart';
 import 'package:gastos/screens/home/home_screen.dart';
 import 'package:gastos/widgets/transaction_tile.dart';
 
-void main() {
-  late AppDatabase db;
-  late ProviderContainer container;
-  late TransactionRepository transactions;
-  late CategoryRepository categories;
+import '../support/fakes.dart';
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    container = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
-    );
-    transactions = TransactionRepository(db);
-    categories = CategoryRepository(db);
+void main() {
+  late TestHarness harness;
+  late ProviderContainer container;
+
+  setUp(() async {
+    harness = TestHarness();
+    await harness.seedCategories();
+    container = harness.container();
   });
 
-  /// Avanza el reloj fake unas cuantas veces para que los streams de drift
-  /// entreguen los datos y el árbol se repinte.
+  /// Avanza el reloj unas cuantas veces para que los streams entreguen los
+  /// datos y el árbol se repinte.
   ///
   /// No se usa `pumpAndSettle` porque el indicador de progreso anima de forma
   /// indefinida.
@@ -49,10 +41,7 @@ void main() {
     await settle(tester);
   }
 
-  /// Cierra el árbol, cancela los streams y cierra la base de datos.
-  ///
-  /// El orden importa: drift agenda un `Timer.run` (reloj fake) al cancelar
-  /// sus stream queries, y `close()` espera a esos timers.
+  /// Desmonta el árbol y cancela los streams.
   Future<void> teardownHome(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
@@ -60,14 +49,10 @@ void main() {
     await tester.pump();
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.runAsync(db.close);
   }
 
   /// Id de la categoría de gasto "Comida".
-  Future<int> comidaId() async {
-    final list = await categories.getByType(TransactionType.expense);
-    return list.firstWhere((c) => c.name == 'Comida').id;
-  }
+  Future<String> comidaId() => harness.categoryId('Comida');
 
   /// Texto que está dentro de la tarjeta de resumen.
   ///
@@ -103,7 +88,7 @@ void main() {
   testWidgets('los totales cambian al agregar un movimiento', (tester) async {
     await pumpHome(tester);
 
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 1234,
       type: TransactionType.expense,
       categoryId: await comidaId(),
@@ -126,7 +111,7 @@ void main() {
   ) async {
     await pumpHome(tester);
 
-    final id = await transactions.create(
+    final id = await harness.transactions.create(
       amountCents: 1234,
       type: TransactionType.expense,
       categoryId: await comidaId(),
@@ -135,7 +120,7 @@ void main() {
     await settle(tester);
     expect(summaryText(r'$12,34'), findsOneWidget);
 
-    await transactions.delete(id);
+    await harness.transactions.delete(id);
     await settle(tester);
 
     expect(summaryText(r'$0,00'), findsNWidgets(3));
@@ -149,7 +134,7 @@ void main() {
   ) async {
     await pumpHome(tester);
 
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 5000,
       type: TransactionType.income,
       categoryId: await comidaId(),
@@ -181,7 +166,7 @@ void main() {
 
     final categoryId = await comidaId();
     for (var i = 1; i <= 6; i++) {
-      await transactions.create(
+      await harness.transactions.create(
         amountCents: 100 * i,
         type: TransactionType.expense,
         categoryId: categoryId,

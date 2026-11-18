@@ -1,15 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/database.dart';
+import '../data/models.dart';
 import '../data/repositories/budget_repository.dart';
 import '../services/budget_alert_service.dart';
 import '../services/notification_service.dart';
-import 'database_provider.dart';
+import 'auth_providers.dart';
 import 'transaction_providers.dart';
 
-/// Repositorio de presupuestos.
+/// Repositorio de presupuestos (Firestore: `users/{uid}/budgets`).
+///
+/// Se reconstruye cuando cambia la sesión; los tests lo sustituyen por un
+/// repositorio en memoria.
 final budgetRepositoryProvider = Provider<BudgetRepository>((ref) {
-  return BudgetRepository(ref.watch(databaseProvider));
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) throw StateError('Sin sesión iniciada');
+  return FirestoreBudgetRepository(
+    db: ref.watch(firestoreProvider),
+    userId: userId,
+  );
 });
 
 /// Servicio de notificaciones locales (§7.5).
@@ -35,10 +43,8 @@ final budgetsForMonthProvider =
     });
 
 /// Presupuesto de una categoría en el mes seleccionado.
-final budgetForCategoryProvider = FutureProvider.family<Budget?, int>((
-  ref,
-  categoryId,
-) {
+final budgetForCategoryProvider =
+    FutureProvider.family<Budget?, String>((ref, categoryId) {
   final month = ref.watch(selectedMonthProvider);
   return ref.watch(budgetRepositoryProvider).getForCategory(categoryId, month);
 });

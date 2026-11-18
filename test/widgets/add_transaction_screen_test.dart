@@ -1,16 +1,18 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gastos/data/database.dart';
-import 'package:gastos/providers/database_provider.dart';
 import 'package:gastos/screens/add_transaction/add_transaction_screen.dart';
 
-void main() {
-  late AppDatabase db;
+import '../support/fakes.dart';
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
+void main() {
+  late TestHarness harness;
+  late ProviderContainer container;
+
+  setUp(() async {
+    harness = TestHarness();
+    await harness.seedCategories();
+    container = harness.container();
   });
 
   /// Abre la pantalla de alta sobre una ruta propia, para que el `pop` del
@@ -22,8 +24,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
@@ -45,27 +47,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Cierra el foco, desmonta el árbol y cierra la base de datos.
-  ///
-  /// El orden importa: al cancelar los stream providers, drift agenda un
-  /// `Timer.run` en el reloj **fake** de `testWidgets`; ese timer debe
-  /// dispararse (haciendo avanzar el reloj) antes de cerrar la base, porque
-  /// `close()` espera a esos timers pendientes.
+  /// Cierra el foco y desmonta el árbol.
   Future<void> teardownTree(WidgetTester tester) async {
-    // El cursor parpadeante del campo de monto deja un timer pendiente.
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-
-    // Desmonta el árbol: se cancelan los stream providers de Riverpod.
     await tester.pumpWidget(const SizedBox.shrink());
-
-    // Un `pump` con duración hace avanzar el reloj fake y dispara los
-    // timers de limpieza de drift.
     await tester.pump(const Duration(milliseconds: 1));
-
-    // Con los timers ya drenados, la base se puede cerrar. `runAsync` evita
-    // que el reloj fake se congele durante el `await`.
-    await tester.runAsync(db.close);
+    container.dispose();
   }
 
   testWidgets('muestra un error si el monto no es mayor que cero', (
@@ -78,7 +66,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Ingresa un monto mayor que 0'), findsOneWidget);
-    expect(await db.select(db.transactions).get(), isEmpty);
+    expect(await harness.transactions.getAll(), isEmpty);
 
     await teardownTree(tester);
   });
@@ -91,7 +79,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    final rows = await db.select(db.transactions).get();
+    final rows = await harness.transactions.getAll();
     expect(rows.length, 1);
     expect(rows.single.amountCents, 1234);
     expect(rows.single.type, 'expense');

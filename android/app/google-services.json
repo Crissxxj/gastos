@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "977091990164",
+    "project_id": "gastos-4ec22",
+    "storage_bucket": "gastos-4ec22.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977091990164:android:e2d417bf73be73b3695a81",
+        "android_client_info": {
+          "package_name": "com.awachipipi.gastos"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "977091990164-e8u1beh2e5pvni8tl212rapkl6tq0m24.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.awachipipi.gastos",
+            "certificate_hash": "4e3cc9419f3fe8015edf36f99ea027581677129a"
+          }
+        },
+        {
+          "client_id": "977091990164-jm5uqjhhnr14ipu96tmebjhcb87iqs7t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAUmVhiAqQR0SACcXxcvR7zc4yPiSNtJvw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "977091990164-jm5uqjhhnr14ipu96tmebjhcb87iqs7t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

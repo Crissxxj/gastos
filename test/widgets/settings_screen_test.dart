@@ -1,26 +1,24 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gastos/data/database.dart';
-import 'package:gastos/providers/database_provider.dart';
 import 'package:gastos/providers/settings_provider.dart';
 import 'package:gastos/screens/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fakes.dart';
+
 void main() {
-  late AppDatabase db;
+  late TestHarness harness;
   late ProviderContainer container;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = AppDatabase(NativeDatabase.memory());
-    container = ProviderContainer(
-      overrides: [databaseProvider.overrideWithValue(db)],
-    );
+    harness = TestHarness();
+    await harness.seedCategories();
+    container = harness.container();
   });
 
-  /// Avanza el reloj fake para que los streams entreguen los datos.
+  /// Avanza el reloj para que los streams entreguen los datos.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 4; i++) {
       await tester.pump();
@@ -42,7 +40,7 @@ void main() {
     await settle(tester);
   }
 
-  /// Desmonta el árbol y cierra la base de datos.
+  /// Desmonta el árbol.
   Future<void> teardownTree(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
@@ -50,7 +48,6 @@ void main() {
     await tester.pump();
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.runAsync(db.close);
   }
 
   testWidgets('muestra las secciones de ajustes', (tester) async {

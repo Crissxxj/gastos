@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../core/stats_summary.dart';
-import '../data/database.dart';
+import '../data/models.dart';
 
 /// Gráfico circular de gastos por categoría, con leyenda y porcentajes
 /// (§7.4).
@@ -19,7 +19,7 @@ class SpendingPieChart extends StatelessWidget {
   final List<CategoryShare> shares;
 
   /// Categorías por id, para el nombre y el color de cada parte.
-  final Map<int, Category> categories;
+  final Map<String, Category> categories;
 
   /// Color de una categoría (si ya no existe, se usa el color del tema).
   Color _colorOf(CategoryShare share, ColorScheme scheme) {

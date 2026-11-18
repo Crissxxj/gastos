@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/database.dart';
+import '../../data/models.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';

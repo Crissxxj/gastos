@@ -7,7 +7,7 @@ class CategoryShare {
   });
 
   /// Id de la categoría.
-  final int categoryId;
+  final String categoryId;
 
   /// Gasto de la categoría, en centavos.
   final int cents;
@@ -46,7 +46,7 @@ abstract final class StatsSummary {
   /// Las categorías se devuelven ordenadas de mayor a menor gasto. El
   /// redondeo se corrige de una unidad para que la suma sea 100 y así el
   /// gráfico circular y la leyenda cuadran con los datos.
-  static List<CategoryShare> categoryShares(Map<int, int> spending) {
+  static List<CategoryShare> categoryShares(Map<String, int> spending) {
     final entries = spending.entries
         .where((entry) => entry.value > 0)
         .toList()
@@ -81,7 +81,7 @@ abstract final class StatsSummary {
   }
 
   /// La categoría en la que más se gastó, o `null` si no hay gastos.
-  static CategoryShare? topCategory(Map<int, int> spending) {
+  static CategoryShare? topCategory(Map<String, int> spending) {
     final shares = categoryShares(spending);
     return shares.isEmpty ? null : shares.first;
   }

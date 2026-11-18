@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para la app Gastos (Fase 9).
+//
+// Cada usuario solo puede leer y escribir SUS documentos: todo lo suyo vive
+// dentro de `users/{su-uid}`. Aunque alguien modificara la app, el servidor
+// rechazaría cualquier acceso a los datos de otro usuario.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid}/{document=**} {
+      allow read, write: if isOwner(uid);
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid);
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

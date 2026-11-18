@@ -16,7 +16,7 @@ class CategoryFormScreen extends ConsumerStatefulWidget {
   });
 
   /// Si es `null` se crea una categoría nueva; si no, se edita la existente.
-  final int? categoryId;
+  final String? categoryId;
 
   /// Tipo de la categoría nueva (el de la pestaña desde la que se abre).
   final TransactionType type;
@@ -54,7 +54,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   }
 
   /// Carga la categoría que se está editando.
-  Future<void> _load(int id) async {
+  Future<void> _load(String id) async {
     final repository = ref.read(categoryRepositoryProvider);
     final category = await repository.getById(id);
     if (!mounted || category == null) return;

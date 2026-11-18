@@ -14,6 +14,7 @@ class AppSettings {
     this.decimalDigits = 2,
     this.symbolAfter = false,
     this.themeMode = ThemeMode.system,
+    this.appLockEnabled = false,
   });
 
   /// Símbolo de la moneda (texto libre).
@@ -28,16 +29,21 @@ class AppSettings {
   /// Tema de la app: claro, oscuro o el del sistema.
   final ThemeMode themeMode;
 
+  /// Pedir huella/PIN del teléfono al abrir la app (Fase 9).
+  final bool appLockEnabled;
+
   AppSettings copyWith({
     String? currencySymbol,
     int? decimalDigits,
     bool? symbolAfter,
     ThemeMode? themeMode,
+    bool? appLockEnabled,
   }) => AppSettings(
     currencySymbol: currencySymbol ?? this.currencySymbol,
     decimalDigits: decimalDigits ?? this.decimalDigits,
     symbolAfter: symbolAfter ?? this.symbolAfter,
     themeMode: themeMode ?? this.themeMode,
+    appLockEnabled: appLockEnabled ?? this.appLockEnabled,
   );
 
   /// Lee los ajustes de las preferencias.
@@ -48,6 +54,7 @@ class AppSettings {
       decimalDigits: prefs.getInt(_keyDecimals) ?? 2,
       symbolAfter: prefs.getBool(_keySymbolAfter) ?? false,
       themeMode: _themeModeFromName(prefs.getString(_keyThemeMode)),
+      appLockEnabled: prefs.getBool(_keyAppLock) ?? false,
     );
   }
 
@@ -57,12 +64,14 @@ class AppSettings {
     await prefs.setInt(_keyDecimals, decimalDigits);
     await prefs.setBool(_keySymbolAfter, symbolAfter);
     await prefs.setString(_keyThemeMode, themeMode.name);
+    await prefs.setBool(_keyAppLock, appLockEnabled);
   }
 
   static const String _keySymbol = 'currency_symbol';
   static const String _keyDecimals = 'currency_decimals';
   static const String _keySymbolAfter = 'currency_symbol_after';
   static const String _keyThemeMode = 'theme_mode';
+  static const String _keyAppLock = 'app_lock_enabled';
 
   static ThemeMode _themeModeFromName(String? name) {
     return switch (name) {
@@ -118,6 +127,12 @@ class SettingsController extends Notifier<AppSettings> {
   Future<void> setThemeMode(ThemeMode mode) async {
     final current = state;
     await save(current.copyWith(themeMode: mode));
+  }
+
+  /// Cambia el bloqueo con huella/PIN (Fase 9).
+  Future<void> setAppLockEnabled(bool enabled) async {
+    final current = state;
+    await save(current.copyWith(appLockEnabled: enabled));
   }
 
   /// Aplica el formato de moneda a los formateadores.

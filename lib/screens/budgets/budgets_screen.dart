@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
-import '../../data/database.dart';
+import '../../data/models.dart';
 import '../../providers/budget_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';

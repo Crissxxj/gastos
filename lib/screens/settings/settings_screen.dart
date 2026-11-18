@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants.dart';
+import '../../providers/auth_providers.dart';
+import '../../providers/lock_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../providers/settings_provider.dart';
 
-/// Pantalla de Ajustes: moneda, tema, exportación a CSV y borrado de datos
-/// (§7.7).
+/// Pantalla de Ajustes: moneda, tema, seguridad, exportación a CSV, borrado
+/// de datos y sesión (§7.7).
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -18,6 +20,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _symbolController = TextEditingController();
   bool _exporting = false;
+  bool _checkingLock = false;
 
   @override
   void dispose() {
@@ -54,8 +57,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// Borra todos los datos, con doble confirmación (§7.7).
-  Future<void> _deleteAllData() async {
-    final first = await showDialog<bool>(
+  Future<void> _deleteAllData() async {    final first = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('¿Borrar todos los datos?'),
@@ -121,6 +123,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Se borraron todos los datos')),
       );
+    }
+  }
+
+  /// Activa o desactiva el bloqueo con huella/PIN (Fase 9).
+  Future<void> _toggleLock(bool enabled) async {
+    if (enabled) {
+      setState(() => _checkingLock = true);
+      final available = await canUseDeviceLock();
+      if (!mounted) return;
+      setState(() => _checkingLock = false);
+
+      if (!available) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tu teléfono no tiene huella, rostro ni bloqueo de pantalla '
+              'configurado. Actívalo primero en los ajustes del teléfono.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    await ref.read(settingsProvider.notifier).setAppLockEnabled(enabled);
+  }
+
+  /// Cierra la sesión de la cuenta (Fase 9).
+  Future<void> _signOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Tus datos quedan guardados en tu cuenta y los verás de nuevo '
+          'cuando entres. Tendrás que iniciar sesión otra vez.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref.read(authServiceProvider).signOut();
+      // El router reacciona al cambio de sesión y lleva a /login.
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo cerrar la sesión: $error')),
+        );
+      }
     }
   }
 
@@ -213,6 +276,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
               ],
             ),
+          ),
+          const Divider(height: 32),
+          _SectionTitle('Seguridad'),
+          ListTile(
+            leading: const Icon(Icons.fingerprint),
+            title: const Text('Bloqueo con huella o PIN'),
+            subtitle: const Text(
+              'Pide tu huella, rostro o PIN del teléfono al abrir la app',
+            ),
+            trailing: _checkingLock
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Switch(
+                    value: settings.appLockEnabled,
+                    onChanged: _toggleLock,
+                  ),
+          ),
+          const Divider(height: 32),
+          _SectionTitle('Cuenta'),
+          ListTile(
+            leading: const Icon(Icons.account_circle),
+            title: const Text('Cerrar sesión'),
+            subtitle: const Text('Tus datos quedan guardados en tu cuenta'),
+            onTap: _signOut,
           ),
           const Divider(height: 32),
           _SectionTitle('Datos'),

@@ -1,13 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
-import '../data/database.dart';
+import '../data/models.dart';
 import '../data/repositories/category_repository.dart';
-import 'database_provider.dart';
+import 'auth_providers.dart';
 
-/// Repositorio de categorías.
+/// Repositorio de categorías (Firestore: `users/{uid}/categories`).
+///
+/// Se reconstruye cuando cambia la sesión; los tests lo sustituyen por un
+/// repositorio en memoria.
 final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
-  return CategoryRepository(ref.watch(databaseProvider));
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) throw StateError('Sin sesión iniciada');
+  return FirestoreCategoryRepository(
+    db: ref.watch(firestoreProvider),
+    userId: userId,
+  );
 });
 
 /// Todas las categorías, en tiempo real.
@@ -22,6 +30,7 @@ final categoriesByTypeProvider =
     });
 
 /// Una categoría concreta, para la pantalla de presupuesto.
-final categoryByIdProvider = FutureProvider.family<Category?, int>((ref, id) {
+final categoryByIdProvider =
+    FutureProvider.family<Category?, String>((ref, id) {
   return ref.watch(categoryRepositoryProvider).getById(id);
 });

@@ -1,27 +1,26 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/core/constants.dart';
-import 'package:gastos/data/database.dart';
-import 'package:gastos/data/repositories/category_repository.dart';
-import 'package:gastos/providers/database_provider.dart';
 import 'package:gastos/screens/categories/category_form_screen.dart';
 
-void main() {
-  late AppDatabase db;
-  late CategoryRepository categories;
+import '../support/fakes.dart';
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    categories = CategoryRepository(db);
+void main() {
+  late TestHarness harness;
+  late ProviderContainer container;
+
+  setUp(() async {
+    harness = TestHarness();
+    await harness.seedCategories();
+    container = harness.container();
   });
 
   /// Abre el formulario de categoría sobre una ruta propia, para que el `pop`
   /// del guardado tenga a dónde volver.
   Future<void> openForm(
     WidgetTester tester, {
-    int? categoryId,
+    String? categoryId,
     TransactionType type = TransactionType.expense,
   }) async {
     // Pantalla alta para que quepan el grid de iconos y el botón de guardar.
@@ -30,8 +29,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
@@ -56,14 +55,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Cierra el foco y desmonta el árbol antes de cerrar la base de datos.
+  /// Cierra el foco y desmonta el árbol.
   Future<void> teardownTree(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.runAsync(db.close);
+    container.dispose();
   }
 
   testWidgets('crea una categoría nueva', (tester) async {
@@ -73,7 +71,9 @@ void main() {
     await tester.tap(find.text('Crear categoría'));
     await tester.pumpAndSettle();
 
-    final created = await categories.getByType(TransactionType.expense);
+    final created = await harness.categories.getByType(
+      TransactionType.expense,
+    );
     expect(created.map((c) => c.name), contains('Mascotas'));
 
     await teardownTree(tester);
@@ -86,7 +86,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Escribe un nombre para la categoría'), findsOneWidget);
-    expect(await categories.getAll(), hasLength(12));
+    expect(await harness.categories.getAll(), hasLength(12));
 
     await teardownTree(tester);
   });
@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ya existe una categoría llamada "Comida"'), findsOneWidget);
-    expect(await categories.getAll(), hasLength(12));
+    expect(await harness.categories.getAll(), hasLength(12));
 
     await teardownTree(tester);
   });
@@ -111,7 +111,7 @@ void main() {
     await tester.tap(find.text('Crear categoría'));
     await tester.pumpAndSettle();
 
-    final income = await categories.getByType(TransactionType.income);
+    final income = await harness.categories.getByType(TransactionType.income);
     expect(income.map((c) => c.name), contains('Comida'));
 
     await teardownTree(tester);
@@ -153,7 +153,7 @@ void main() {
   testWidgets('la categoría "Otros" es de solo lectura y no se puede borrar', (
     tester,
   ) async {
-    final other = await categories.findOther(TransactionType.expense);
+    final other = await harness.categories.findOther(TransactionType.expense);
     await openForm(tester, categoryId: other!.id);
 
     final nameField = tester.widget<TextField>(find.byType(TextField));
@@ -167,7 +167,7 @@ void main() {
   testWidgets('una categoría normal muestra el botón de eliminar', (
     tester,
   ) async {
-    final comida = (await categories.getByType(TransactionType.expense))
+    final comida = (await harness.categories.getByType(TransactionType.expense))
         .firstWhere((c) => c.name == 'Comida');
     await openForm(tester, categoryId: comida.id);
 

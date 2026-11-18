@@ -1,23 +1,22 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gastos/core/constants.dart';
-import 'package:gastos/data/database.dart';
-import 'package:gastos/data/repositories/category_repository.dart';
-import 'package:gastos/providers/database_provider.dart';
 import 'package:gastos/screens/add_transaction/add_transaction_screen.dart';
 import 'package:gastos/screens/categories/categories_screen.dart';
 import 'package:gastos/screens/categories/category_form_screen.dart';
 
-void main() {
-  late AppDatabase db;
-  late CategoryRepository categories;
+import '../support/fakes.dart';
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    categories = CategoryRepository(db);
+void main() {
+  late TestHarness harness;
+  late ProviderContainer container;
+
+  setUp(() async {
+    harness = TestHarness();
+    await harness.seedCategories();
+    container = harness.container();
   });
 
   /// Router mínimo con las rutas que usa la pantalla de categorías.
@@ -35,13 +34,13 @@ void main() {
       GoRoute(
         path: '/categoria/:id',
         builder: (context, state) => CategoryFormScreen(
-          categoryId: int.tryParse(state.pathParameters['id'] ?? ''),
+          categoryId: state.pathParameters['id'],
         ),
       ),
     ],
   );
 
-  /// Avanza el reloj fake para que los streams entreguen los datos.
+  /// Avanza el reloj para que los streams entreguen los datos.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.pump();
@@ -55,22 +54,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp.router(routerConfig: buildRouter()),
       ),
     );
     await settle(tester);
   }
 
-  /// Cierra el foco, desmonta el árbol y cierra la base de datos.
+  /// Cierra el foco y desmonta el árbol.
   Future<void> teardownTree(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.runAsync(db.close);
+    container.dispose();
   }
 
   testWidgets('muestra las categorías de gasto en la primera pestaña', (
@@ -120,7 +118,7 @@ void main() {
     // Vuelve al listado y la categoría nueva está.
     expect(find.text('Mascotas'), findsOneWidget);
     expect(
-      (await categories.getByType(TransactionType.expense))
+      (await harness.categories.getByType(TransactionType.expense))
           .map((c) => c.name),
       contains('Mascotas'),
     );
@@ -143,8 +141,8 @@ void main() {
     // Ahora la categoría tiene que estar entre las chips del formulario de
     // movimiento (criterio de aceptación de la fase).
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+      UncontrolledProviderScope(
+        container: container,
         child: const MaterialApp(home: AddTransactionScreen()),
       ),
     );
@@ -191,7 +189,7 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await settle(tester);
     expect(
-      (await categories.getByType(TransactionType.expense))
+      (await harness.categories.getByType(TransactionType.expense))
           .map((c) => c.name),
       contains('Comida'),
     );

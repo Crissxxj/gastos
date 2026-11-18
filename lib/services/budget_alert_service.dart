@@ -28,7 +28,7 @@ class BudgetAlertService {
   ///
   /// Devuelve la alerta para mostrarla dentro de la app.
   Future<BudgetAlert> check({
-    required int categoryId,
+    required String categoryId,
     required DateTime month,
     String? categoryName,
   }) async {
@@ -52,7 +52,7 @@ class BudgetAlertService {
     // Aviso del 80 %.
     if (progress.reachedWarning && !budget.alerted80) {
       await notifications.showBudgetAlert(
-        id: budget.id * 2,
+        id: budget.notificationId * 2,
         title: 'Aviso de presupuesto',
         body:
             'Llevas el ${AppConstants.budgetWarningPercent} % del presupuesto '
@@ -65,7 +65,7 @@ class BudgetAlertService {
     // Aviso del 100 %.
     if (progress.isExceeded && !budget.alerted100) {
       await notifications.showBudgetAlert(
-        id: budget.id * 2 + 1,
+        id: budget.notificationId * 2 + 1,
         title: 'Presupuesto superado',
         body:
             'Superaste el presupuesto de $name: '

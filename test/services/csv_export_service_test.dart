@@ -1,43 +1,43 @@
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/core/constants.dart';
 import 'package:gastos/core/formatters.dart';
-import 'package:gastos/data/database.dart';
 import 'package:gastos/data/repositories/budget_repository.dart';
 import 'package:gastos/data/repositories/category_repository.dart';
 import 'package:gastos/data/repositories/transaction_repository.dart';
 import 'package:gastos/services/csv_export_service.dart';
 
+import '../support/fakes.dart';
+
 void main() {
-  late AppDatabase db;
+  late FakeStore store;
   late TransactionRepository transactions;
   late CategoryRepository categories;
   late BudgetRepository budgets;
   late CsvExportService service;
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    transactions = TransactionRepository(db);
-    categories = CategoryRepository(db);
-    budgets = BudgetRepository(db);
+  setUp(() async {
+    store = FakeStore();
+    transactions = InMemoryTransactionRepository(store);
+    categories = InMemoryCategoryRepository(store);
+    budgets = InMemoryBudgetRepository(store);
     service = CsvExportService(
       transactions: transactions,
       categories: categories,
       budgets: budgets,
     );
+    await categories.ensureDefaults();
   });
 
-  tearDown(() async {
+  tearDown(() {
     // La moneda es global: se deja como estaba.
     Formatters.configureCurrency(
       symbol: AppConstants.defaultCurrencySymbol,
       decimals: 2,
       symbolAfter: false,
     );
-    await db.close();
   });
 
-  Future<int> categoryId(String name) async {
+  Future<String> categoryId(String name) async {
     final list = await categories.getByType(TransactionType.expense);
     return list.firstWhere((c) => c.name == name).id;
   }

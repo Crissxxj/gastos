@@ -1,39 +1,15 @@
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/core/budget_progress.dart';
 import 'package:gastos/core/constants.dart';
-import 'package:gastos/data/database.dart';
 import 'package:gastos/data/repositories/budget_repository.dart';
 import 'package:gastos/data/repositories/category_repository.dart';
 import 'package:gastos/data/repositories/transaction_repository.dart';
 import 'package:gastos/services/budget_alert_service.dart';
-import 'package:gastos/services/notification_service.dart';
 
-/// Servicio de notificaciones falso: guarda las alertas en vez de mostrarlas.
-class FakeNotificationService extends NotificationService {
-  final List<String> alerts = [];
-
-  @override
-  Future<void> initialize() async {}
-
-  @override
-  Future<bool> areEnabled() async => true;
-
-  @override
-  Future<bool> requestPermission() async => true;
-
-  @override
-  Future<void> showBudgetAlert({
-    required int id,
-    required String title,
-    required String body,
-  }) async {
-    alerts.add('$title | $body');
-  }
-}
+import '../support/fakes.dart';
 
 void main() {
-  late AppDatabase db;
+  late FakeStore store;
   late CategoryRepository categories;
   late TransactionRepository transactions;
   late BudgetRepository budgets;
@@ -42,24 +18,21 @@ void main() {
 
   final month = DateTime(2026, 11);
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    categories = CategoryRepository(db);
-    transactions = TransactionRepository(db);
-    budgets = BudgetRepository(db);
+  setUp(() async {
+    store = FakeStore();
+    categories = InMemoryCategoryRepository(store);
+    transactions = InMemoryTransactionRepository(store);
+    budgets = InMemoryBudgetRepository(store);
     notifications = FakeNotificationService();
     service = BudgetAlertService(
       budgets: budgets,
       transactions: transactions,
       notifications: notifications,
     );
+    await categories.ensureDefaults();
   });
 
-  tearDown(() async {
-    await db.close();
-  });
-
-  Future<int> comidaId() async {
+  Future<String> comidaId() async {
     final list = await categories.getByType(TransactionType.expense);
     return list.firstWhere((c) => c.name == 'Comida').id;
   }

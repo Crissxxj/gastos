@@ -15,8 +15,8 @@ void main() {
     controller.setType(TransactionType.expense);
     expect(container.read(historyFilterProvider).type, TransactionType.expense);
 
-    controller.setCategoryId(7);
-    expect(container.read(historyFilterProvider).categoryId, 7);
+    controller.setCategoryId('7');
+    expect(container.read(historyFilterProvider).categoryId, '7');
 
     controller.setNoteQuery('café');
     expect(container.read(historyFilterProvider).noteQuery, 'café');
@@ -28,12 +28,12 @@ void main() {
 
     final controller = container.read(historyFilterProvider.notifier);
     controller.setType(TransactionType.income);
-    controller.setCategoryId(3);
+    controller.setCategoryId('3');
     controller.setNoteQuery('taxi');
 
     controller.setType(null);
     expect(container.read(historyFilterProvider).type, isNull);
-    expect(container.read(historyFilterProvider).categoryId, 3);
+    expect(container.read(historyFilterProvider).categoryId, '3');
 
     controller.setCategoryId(null);
     expect(container.read(historyFilterProvider).categoryId, isNull);
@@ -49,7 +49,7 @@ void main() {
 
     final controller = container.read(historyFilterProvider.notifier);
     controller.setType(TransactionType.expense);
-    controller.setCategoryId(1);
+    controller.setCategoryId('1');
     controller.setNoteQuery('x');
 
     controller.clear();

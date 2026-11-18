@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../core/formatters.dart';
-import '../data/database.dart';
+import '../data/models.dart';
 
 /// Fila de un movimiento en el historial (§7.3).
 class TransactionTile extends StatelessWidget {

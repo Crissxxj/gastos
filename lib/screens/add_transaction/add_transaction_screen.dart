@@ -15,7 +15,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
   const AddTransactionScreen({super.key, this.transactionId});
 
   /// Si es `null` se crea un movimiento nuevo; si no, se edita el existente.
-  final int? transactionId;
+  final String? transactionId;
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
@@ -27,7 +27,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   final _noteController = TextEditingController();
 
   TransactionType _type = TransactionType.expense;
-  int? _categoryId;
+  String? _categoryId;
   DateTime _date = DateTime.now();
   bool _saving = false;
   String? _amountError;
@@ -52,7 +52,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   /// Carga el movimiento que se está editando.
-  Future<void> _load(int id) async {
+  Future<void> _load(String id) async {
     final transaction = await ref.read(transactionByIdProvider(id).future);
     if (!mounted || transaction == null) return;
 
@@ -100,7 +100,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   /// Guarda el movimiento y avisa si cruzó un umbral de presupuesto (§7.2).
-  Future<void> _save(int categoryId) async {
+  Future<void> _save(String categoryId) async {
     final cents = Formatters.parseCents(_amountController.text);
     if (cents == null || cents <= 0) {
       setState(() => _amountError = 'Ingresa un monto mayor que 0');
@@ -162,7 +162,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   /// Nombre de la categoría, para el texto de la notificación.
-  String? _categoryName(int categoryId) {
+  String? _categoryName(String categoryId) {
     final categories = ref.read(categoriesByTypeProvider(_type)).value;
     if (categories == null) return null;
     for (final category in categories) {

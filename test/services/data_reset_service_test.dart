@@ -1,36 +1,33 @@
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/core/constants.dart';
-import 'package:gastos/data/database.dart';
 import 'package:gastos/data/repositories/budget_repository.dart';
 import 'package:gastos/data/repositories/category_repository.dart';
 import 'package:gastos/data/repositories/transaction_repository.dart';
 import 'package:gastos/services/data_reset_service.dart';
 
+import '../support/fakes.dart';
+
 void main() {
-  late AppDatabase db;
+  late FakeStore store;
   late TransactionRepository transactions;
   late BudgetRepository budgets;
   late CategoryRepository categories;
   late DataResetService service;
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    transactions = TransactionRepository(db);
-    budgets = BudgetRepository(db);
-    categories = CategoryRepository(db);
+  setUp(() async {
+    store = FakeStore();
+    transactions = InMemoryTransactionRepository(store);
+    budgets = InMemoryBudgetRepository(store);
+    categories = InMemoryCategoryRepository(store);
     service = DataResetService(
       transactions: transactions,
       budgets: budgets,
       categories: categories,
     );
+    await categories.ensureDefaults();
   });
 
-  tearDown(() async {
-    await db.close();
-  });
-
-  Future<int> categoryId(String name) async {
+  Future<String> categoryId(String name) async {
     final list = await categories.getByType(TransactionType.expense);
     return list.firstWhere((c) => c.name == name).id;
   }

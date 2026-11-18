@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,14 +12,47 @@ import '../screens/categories/categories_screen.dart';
 import '../screens/categories/category_form_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/login/login_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/stats/stats_screen.dart';
+import '../providers/auth_providers.dart';
+
+/// Reemite un `notifyListeners` por cada emisión del stream de sesión: así el
+/// router reevalúa el `redirect` al entrar o salir (Fase 9).
+class _AuthRefreshListenable extends ChangeNotifier {
+  _AuthRefreshListenable(Stream<Object?> stream) {
+    stream.listen((_) => notifyListeners());
+  }
+}
 
 /// Router principal: 4 pestañas preservando el estado de cada una.
+///
+/// Con sesión cerrada solo se puede navegar a `/login` (Fase 9).
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authServiceProvider);
+
+  final listenable = _AuthRefreshListenable(auth.authStateChanges);
+  ref.onDispose(listenable.dispose);
+
   return GoRouter(
     initialLocation: '/',
+    refreshListenable: listenable,
+    redirect: (context, state) {
+      // El stream puede tardar una emisión: el `currentUser` del SDK es el
+      // mismo valor y responde de inmediato.
+      final user = ref.read(authStateProvider).value ?? auth.currentUser;
+      final atLogin = state.matchedLocation == '/login';
+
+      if (user == null) return atLogin ? null : '/login';
+      return atLogin ? '/' : null;
+    },
     routes: [
+      // Inicio de sesión (Fase 9): la única pantalla sin sesión.
+      GoRoute(
+        path: '/login',
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
@@ -70,7 +105,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/movimiento/:id',
         name: 'movimiento-editar',
         builder: (context, state) => AddTransactionScreen(
-          transactionId: int.tryParse(state.pathParameters['id'] ?? ''),
+          transactionId: state.pathParameters['id'],
         ),
       ),
       // Categorías: también fuera del shell, sin barra inferior.
@@ -91,7 +126,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/categoria/:id',
         name: 'categoria-editar',
         builder: (context, state) => CategoryFormScreen(
-          categoryId: int.tryParse(state.pathParameters['id'] ?? ''),
+          categoryId: state.pathParameters['id'],
         ),
       ),
       // Presupuesto de una categoría: fuera del shell, sin barra inferior.
@@ -99,7 +134,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/presupuesto/:id',
         name: 'presupuesto',
         builder: (context, state) => BudgetFormScreen(
-          categoryId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+          categoryId: state.pathParameters['id'] ?? '',
         ),
       ),
       // Ajustes: fuera del shell, sin barra inferior.

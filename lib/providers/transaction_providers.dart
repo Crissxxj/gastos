@@ -1,13 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
-import '../data/database.dart';
+import '../data/models.dart';
 import '../data/repositories/transaction_repository.dart';
-import 'database_provider.dart';
+import 'auth_providers.dart';
 
-/// Repositorio de movimientos.
+/// Repositorio de movimientos (Firestore: `users/{uid}/transactions`).
+///
+/// Se reconstruye cuando cambia la sesión; los tests lo sustituyen por un
+/// repositorio en memoria.
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
-  return TransactionRepository(ref.watch(databaseProvider));
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) throw StateError('Sin sesión iniciada');
+  return FirestoreTransactionRepository(
+    db: ref.watch(firestoreProvider),
+    userId: userId,
+  );
 });
 
 /// Mes seleccionado en Inicio, Historial y Estadísticas.
@@ -57,7 +65,7 @@ final monthTotalsProvider = StreamProvider<MonthTotals>((ref) {
 
 /// Gasto por categoría del mes indicado (gráfico circular).
 final spendingByCategoryProvider =
-    StreamProvider.family<Map<int, int>, DateTime>((ref, month) {
+    StreamProvider.family<Map<String, int>, DateTime>((ref, month) {
       return ref.watch(transactionRepositoryProvider).watchSpendingByCategory(month);
     });
 
@@ -68,10 +76,8 @@ final lastMonthsTotalsProvider =
     });
 
 /// Gasto acumulado de una categoría en el mes seleccionado.
-final categorySpendingProvider = FutureProvider.family<int, int>((
-  ref,
-  categoryId,
-) {
+final categorySpendingProvider =
+    FutureProvider.family<int, String>((ref, categoryId) {
   final month = ref.watch(selectedMonthProvider);
   return ref.watch(transactionRepositoryProvider).getCategorySpending(
     categoryId,
@@ -80,10 +86,8 @@ final categorySpendingProvider = FutureProvider.family<int, int>((
 });
 
 /// Un movimiento concreto, para la pantalla de edición.
-final transactionByIdProvider = FutureProvider.family<Transaction?, int>((
-  ref,
-  id,
-) {
+final transactionByIdProvider =
+    FutureProvider.family<Transaction?, String>((ref, id) {
   return ref.watch(transactionRepositoryProvider).getById(id);
 });
 
@@ -97,7 +101,7 @@ class HistoryFilterController extends Notifier<TransactionFilter> {
     clearType: type == null,
   );
 
-  void setCategoryId(int? categoryId) => state = state.copyWith(
+  void setCategoryId(String? categoryId) => state = state.copyWith(
     categoryId: categoryId,
     clearCategory: categoryId == null,
   );

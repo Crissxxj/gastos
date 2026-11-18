@@ -1,27 +1,23 @@
-import 'package:drift/native.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/core/constants.dart';
-import 'package:gastos/data/database.dart';
-import 'package:gastos/data/repositories/category_repository.dart';
-import 'package:gastos/data/repositories/transaction_repository.dart';
-import 'package:gastos/providers/database_provider.dart';
 import 'package:gastos/screens/stats/stats_screen.dart';
 
-void main() {
-  late AppDatabase db;
-  late TransactionRepository transactions;
-  late CategoryRepository categories;
+import '../support/fakes.dart';
 
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    transactions = TransactionRepository(db);
-    categories = CategoryRepository(db);
+void main() {
+  late TestHarness harness;
+  late ProviderContainer container;
+
+  setUp(() async {
+    harness = TestHarness();
+    await harness.seedCategories();
+    container = harness.container();
   });
 
-  /// Avanza el reloj fake para que los streams entreguen los datos.
+  /// Avanza el reloj para que los streams entreguen los datos.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.pump();
@@ -35,28 +31,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+      UncontrolledProviderScope(
+        container: container,
         child: const MaterialApp(home: StatsScreen()),
       ),
     );
     await settle(tester);
   }
 
-  /// Cierra el foco, desmonta el árbol y cierra la base de datos.
+  /// Cierra el foco y desmonta el árbol.
   Future<void> teardownTree(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.runAsync(db.close);
-  }
-
-  /// Id de una categoría por su nombre.
-  Future<int> categoryId(String name) async {
-    final list = await categories.getByType(TransactionType.expense);
-    return list.firstWhere((c) => c.name == name).id;
+    container.dispose();
   }
 
   testWidgets('el gráfico circular cuadra con los movimientos del mes', (
@@ -64,16 +53,16 @@ void main() {
   ) async {
     await pumpStats(tester);
 
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 1000,
       type: TransactionType.expense,
-      categoryId: await categoryId('Comida'),
+      categoryId: await harness.categoryId('Comida'),
       date: DateTime.now(),
     );
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 3000,
       type: TransactionType.expense,
-      categoryId: await categoryId('Transporte'),
+      categoryId: await harness.categoryId('Transporte'),
       date: DateTime.now(),
     );
     await settle(tester);
@@ -95,16 +84,16 @@ void main() {
   testWidgets('avisa de la categoría en la que más se gastó', (tester) async {
     await pumpStats(tester);
 
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 1000,
       type: TransactionType.expense,
-      categoryId: await categoryId('Comida'),
+      categoryId: await harness.categoryId('Comida'),
       date: DateTime.now(),
     );
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 3000,
       type: TransactionType.expense,
-      categoryId: await categoryId('Transporte'),
+      categoryId: await harness.categoryId('Transporte'),
       date: DateTime.now(),
     );
     await settle(tester);
@@ -121,10 +110,10 @@ void main() {
   ) async {
     await pumpStats(tester);
 
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 50000,
       type: TransactionType.income,
-      categoryId: await categoryId('Comida'),
+      categoryId: await harness.categoryId('Comida'),
       date: DateTime.now(),
     );
     await settle(tester);
@@ -139,10 +128,10 @@ void main() {
   testWidgets('se dibujan el gráfico circular y el de barras', (tester) async {
     await pumpStats(tester);
 
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 1000,
       type: TransactionType.expense,
-      categoryId: await categoryId('Comida'),
+      categoryId: await harness.categoryId('Comida'),
       date: DateTime.now(),
     );
     await settle(tester);
@@ -160,21 +149,21 @@ void main() {
     await pumpStats(tester);
 
     final month = DateTime.now();
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 1000,
       type: TransactionType.expense,
-      categoryId: await categoryId('Comida'),
+      categoryId: await harness.categoryId('Comida'),
       date: month,
     );
-    await transactions.create(
+    await harness.transactions.create(
       amountCents: 2000,
       type: TransactionType.income,
-      categoryId: await categoryId('Comida'),
+      categoryId: await harness.categoryId('Comida'),
       date: month,
     );
     await settle(tester);
 
-    final totals = await transactions.getLastMonthsTotals(month);
+    final totals = await harness.transactions.getLastMonthsTotals(month);
     final current = totals.last;
 
     expect(current.month.year, month.year);

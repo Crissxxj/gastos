@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
-import '../data/database.dart';
+import '../data/models.dart';
 
 /// Chip de categoría con su icono y su color (§7.2).
 class CategoryChip extends StatelessWidget {

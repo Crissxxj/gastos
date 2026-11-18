@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../core/formatters.dart';
-import '../../data/database.dart';
+import '../../data/models.dart';
 import '../../providers/budget_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
@@ -81,7 +81,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   /// Selector de categoría en una hoja inferior (§7.3).
   Future<void> _pickCategory(
     List<Category> categories,
-    int? selectedId,
+    String? selectedId,
   ) async {
     final controller = ref.read(historyFilterProvider.notifier);
 

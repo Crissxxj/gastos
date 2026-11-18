@@ -15,7 +15,7 @@ class BudgetFormScreen extends ConsumerStatefulWidget {
   const BudgetFormScreen({super.key, required this.categoryId});
 
   /// Categoría a la que pertenece el presupuesto.
-  final int categoryId;
+  final String categoryId;
 
   @override
   ConsumerState<BudgetFormScreen> createState() => _BudgetFormScreenState();

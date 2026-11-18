@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formatters.dart';
 import '../../core/stats_summary.dart';
-import '../../data/database.dart';
+import '../../data/models.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/month_selector.dart';
@@ -137,8 +137,8 @@ class _TopCategoryText extends StatelessWidget {
     required this.month,
   });
 
-  final AsyncValue<Map<int, int>> spendingAsync;
-  final Map<int, Category> categories;
+  final AsyncValue<Map<String, int>> spendingAsync;
+  final Map<String, Category> categories;
   final DateTime month;
 
   @override

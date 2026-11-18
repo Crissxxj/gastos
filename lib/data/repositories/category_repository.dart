@@ -1,13 +1,13 @@
-import 'package:drift/drift.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/constants.dart';
-import '../database.dart';
+import '../models.dart';
 
 /// La categoría no existe.
 class CategoryNotFoundException implements Exception {
   const CategoryNotFoundException(this.id);
 
-  final int id;
+  final String id;
 
   @override
   String toString() => 'No existe la categoría con id $id';
@@ -40,57 +40,126 @@ class ProtectedCategoryException implements Exception {
 }
 
 /// Acceso a las categorías (§6).
-class CategoryRepository {
-  CategoryRepository(this._db);
-
-  final AppDatabase _db;
-
+///
+/// La interfaz permite sustituir la implementación por un doble de prueba
+/// (los datos reales viven en Firestore: `users/{uid}/categories`).
+abstract class CategoryRepository {
   /// Todas las categorías, agrupadas por tipo y ordenadas por nombre.
-  Stream<List<Category>> watchAll() => (_db.select(_db.categories)
-        ..orderBy([
-          (c) => OrderingTerm.asc(c.type),
-          (c) => OrderingTerm.asc(c.name),
-        ]))
-      .watch();
+  Stream<List<Category>> watchAll();
 
   /// Todas las categorías, de una sola vez.
-  Future<List<Category>> getAll() => (_db.select(_db.categories)
-        ..orderBy([
-          (c) => OrderingTerm.asc(c.type),
-          (c) => OrderingTerm.asc(c.name),
-        ]))
-      .get();
+  Future<List<Category>> getAll();
 
   /// Categorías de un tipo concreto.
-  Stream<List<Category>> watchByType(TransactionType type) =>
-      (_db.select(_db.categories)
-            ..where((c) => c.type.equals(type.value))
-            ..orderBy([(c) => OrderingTerm.asc(c.name)]))
-          .watch();
+  Stream<List<Category>> watchByType(TransactionType type);
 
   /// Todas las categorías de un tipo, de una sola vez.
-  Future<List<Category>> getByType(TransactionType type) =>
-      (_db.select(_db.categories)
-            ..where((c) => c.type.equals(type.value))
-            ..orderBy([(c) => OrderingTerm.asc(c.name)]))
-          .get();
+  Future<List<Category>> getByType(TransactionType type);
 
-  Future<Category?> getById(int id) => (_db.select(_db.categories)
-        ..where((c) => c.id.equals(id)))
-      .getSingleOrNull();
+  Future<Category?> getById(String id);
 
   /// Categoría protegida "Otros" de un tipo (expense o income).
-  Future<Category?> findOther(TransactionType type) =>
-      (_db.select(_db.categories)
-            ..where(
-              (c) =>
-                  c.type.equals(type.value) &
-                  c.name.equals(CategoryVisuals.otherName),
-            ))
-          .getSingleOrNull();
+  Future<Category?> findOther(TransactionType type);
 
   /// Crea una categoría. Falla si el nombre ya existe en ese tipo.
-  Future<int> create({
+  Future<String> create({
+    required String name,
+    required int iconCode,
+    required int colorValue,
+    required TransactionType type,
+    bool isDefault = false,
+  });
+
+  /// Actualiza nombre, icono y color de una categoría.
+  Future<void> update({
+    required String id,
+    required String name,
+    required int iconCode,
+    required int colorValue,
+  });
+
+  /// Elimina una categoría (§6).
+  ///
+  /// Reasigna sus movimientos al "Otros" del mismo tipo, borra sus
+  /// presupuestos y finally borra la categoría.
+  Future<void> delete(String id);
+
+  /// Restaura las categorías por defecto (§7.7, "borrar todos los datos").
+  ///
+  /// Borra las categorías creadas por el usuario (sus movimientos pasan al
+  /// "Otros" del mismo tipo) y vuelve a insertar las categorías por defecto
+  /// que falten.
+  Future<void> restoreDefaults();
+
+  /// Siembra las categorías por defecto si el usuario no tiene ninguna
+  /// (primera sesión de la cuenta, Fase 9).
+  Future<void> ensureDefaults();
+}
+
+/// Implementación sobre Firestore (Fase 9).
+class FirestoreCategoryRepository implements CategoryRepository {
+  FirestoreCategoryRepository({required this.db, required this.userId});
+
+  final FirebaseFirestore db;
+  final String userId;
+
+  CollectionReference<Map<String, Object?>> get _collection =>
+      db.collection('users').doc(userId).collection('categories');
+
+  @override
+  Stream<List<Category>> watchAll() => _collection.snapshots().map(
+        (snapshot) => _sorted([
+          for (final doc in snapshot.docs) Category.fromMap(doc.id, doc.data()),
+        ]),
+      );
+
+  @override
+  Future<List<Category>> getAll() async {
+    final snapshot = await _collection.get();
+    return _sorted([
+      for (final doc in snapshot.docs) Category.fromMap(doc.id, doc.data()),
+    ]);
+  }
+
+  @override
+  Stream<List<Category>> watchByType(TransactionType type) =>
+      _collection.where('type', isEqualTo: type.value).snapshots().map(
+            (snapshot) => _sortedByName([
+              for (final doc in snapshot.docs)
+                Category.fromMap(doc.id, doc.data()),
+            ]),
+          );
+
+  @override
+  Future<List<Category>> getByType(TransactionType type) async {
+    final snapshot = await _collection
+        .where('type', isEqualTo: type.value)
+        .get();
+    return _sortedByName([
+      for (final doc in snapshot.docs) Category.fromMap(doc.id, doc.data()),
+    ]);
+  }
+
+  @override
+  Future<Category?> getById(String id) async {
+    final doc = await _collection.doc(id).get();
+    if (!doc.exists) return null;
+    return Category.fromMap(doc.id, doc.data()!);
+  }
+
+  @override
+  Future<Category?> findOther(TransactionType type) async {
+    final snapshot = await _collection
+        .where('type', isEqualTo: type.value)
+        .where('name', isEqualTo: CategoryVisuals.otherName)
+        .limit(1)
+        .get();
+    if (snapshot.docs.isEmpty) return null;
+    return Category.fromMap(snapshot.docs.first.id, snapshot.docs.first.data());
+  }
+
+  @override
+  Future<String> create({
     required String name,
     required int iconCode,
     required int colorValue,
@@ -101,20 +170,19 @@ class CategoryRepository {
     if (trimmed.isEmpty) throw const InvalidCategoryNameException();
     await _ensureNameIsFree(trimmed, type);
 
-    return _db.into(_db.categories).insert(
-      CategoriesCompanion.insert(
-        name: trimmed,
-        iconCode: iconCode,
-        colorValue: colorValue,
-        type: type.value,
-        isDefault: Value(isDefault),
-      ),
-    );
+    final doc = await _collection.add({
+      'name': trimmed,
+      'iconCode': iconCode,
+      'colorValue': colorValue,
+      'type': type.value,
+      'isDefault': isDefault,
+    });
+    return doc.id;
   }
 
-  /// Actualiza nombre, icono y color de una categoría.
+  @override
   Future<void> update({
-    required int id,
+    required String id,
     required String name,
     required int iconCode,
     required int colorValue,
@@ -128,57 +196,71 @@ class CategoryRepository {
     final type = TransactionType.fromValue(category.type);
     await _ensureNameIsFree(trimmed, type, ignoreId: id);
 
-    await (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
-      CategoriesCompanion(
-        name: Value(trimmed),
-        iconCode: Value(iconCode),
-        colorValue: Value(colorValue),
-      ),
-    );
-  }
-
-  /// Elimina una categoría (§6).
-  ///
-  /// En una única transacción: reasigna sus movimientos al "Otros" del mismo
-  /// tipo, borra sus presupuestos y finally borra la categoría.
-  Future<void> delete(int id) async {
-    await _db.transaction(() async {
-      final category = await getById(id);
-      if (category == null) throw CategoryNotFoundException(id);
-
-      if (category.isDefault && category.name == CategoryVisuals.otherName) {
-        throw const ProtectedCategoryException();
-      }
-
-      final type = TransactionType.fromValue(category.type);
-      final other = await findOther(type);
-      if (other != null && other.id != id) {
-        await (_db.update(_db.transactions)
-              ..where((t) => t.categoryId.equals(id)))
-            .write(TransactionsCompanion(categoryId: Value(other.id)));
-      }
-
-      await (_db.delete(_db.budgets)..where((b) => b.categoryId.equals(id))).go();
-      await (_db.delete(_db.categories)..where((c) => c.id.equals(id))).go();
+    await _collection.doc(id).update({
+      'name': trimmed,
+      'iconCode': iconCode,
+      'colorValue': colorValue,
     });
   }
 
-  /// Restaura las categorías por defecto (§7.7, "borrar todos los datos").
-  ///
-  /// Borra las categorías creadas por el usuario (sus movimientos pasan al
-  /// "Otros" del mismo tipo) y vuelve a insertar las categorías por defecto
-  /// que falten.
-  Future<void> restoreDefaults() async {
-    final custom = await (_db.select(
-      _db.categories,
-    )..where((c) => c.isDefault.equals(false))).get();
+  @override
+  Future<void> delete(String id) async {
+    final category = await getById(id);
+    if (category == null) throw CategoryNotFoundException(id);
 
-    for (final category in custom) {
-      await delete(category.id);
+    if (category.isDefault && category.name == CategoryVisuals.otherName) {
+      throw const ProtectedCategoryException();
     }
 
+    final type = TransactionType.fromValue(category.type);
+    final other = await findOther(type);
+
+    final batch = db.batch();
+
+    // Los movimientos de la categoría pasan al "Otros" del mismo tipo.
+    if (other != null && other.id != id) {
+      final movements = await db
+          .collection('users')
+          .doc(userId)
+          .collection('transactions')
+          .where('categoryId', isEqualTo: id)
+          .get();
+      for (final doc in movements.docs) {
+        batch.update(doc.reference, {'categoryId': other.id});
+      }
+    }
+
+    // Sus presupuestos se borran (ids deterministas, §6).
+    final budgets = await db
+        .collection('users')
+        .doc(userId)
+        .collection('budgets')
+        .where('categoryId', isEqualTo: id)
+        .get();
+    for (final doc in budgets.docs) {
+      batch.delete(doc.reference);
+    }
+
+    batch.delete(_collection.doc(id));
+    await batch.commit();
+  }
+
+  @override
+  Future<void> restoreDefaults() async {
+    final all = await getAll();
+
+    // Borra las categorías creadas por el usuario: sus movimientos pasan al
+    // "Otros" del mismo tipo.
+    for (final category in all) {
+      if (!category.isDefault) {
+        await delete(category.id);
+      }
+    }
+
+    // Reinserta las que falten (tras el borrado, las "Otros" siempre están).
+    final remaining = await getAll();
     final existing = {
-      for (final category in await getAll()) '${category.type}:${category.name}',
+      for (final category in remaining) '${category.type}:${category.name}',
     };
 
     final defaults = CategoryVisuals.defaultCategories;
@@ -200,25 +282,48 @@ class CategoryRepository {
     }
   }
 
+  /// Siembra las 12 categorías por defecto si el usuario no tiene ninguna
+  /// (primera sesión, Fase 9).
+  @override
+  Future<void> ensureDefaults() async {
+    final snapshot = await _collection.limit(1).get();
+    if (snapshot.docs.isNotEmpty) return;
+    await restoreDefaults();
+  }
+
   /// Comprueba que no exista otra categoría con el mismo nombre en el tipo.
   Future<void> _ensureNameIsFree(
     String name,
     TransactionType type, {
-    int? ignoreId,
+    String? ignoreId,
   }) async {
     final normalized = name.toLowerCase();
-    final query = _db.select(_db.categories)
-      ..where(
-        (c) =>
-            c.type.equals(type.value) &
-            c.name.lower().equals(normalized),
-      );
+    final snapshot = await _collection
+        .where('type', isEqualTo: type.value)
+        .where('name', isEqualTo: name)
+        .get();
+    final existing = snapshot.docs.any(
+      (doc) =>
+          doc.id != ignoreId &&
+          (doc.data()['name'] as String? ?? '').toLowerCase() == normalized,
+    );
+    if (existing) throw DuplicateCategoryException(name);
+  }
 
-    if (ignoreId != null) {
-      query.where((c) => c.id.equals(ignoreId).not());
-    }
+  static List<Category> _sortedByName(List<Category> categories) {
+    categories.sort((a, b) => a.name.toLowerCase().compareTo(
+          b.name.toLowerCase(),
+        ));
+    return categories;
+  }
 
-    final existing = await query.getSingleOrNull();
-    if (existing != null) throw DuplicateCategoryException(name);
+  static List<Category> _sorted(List<Category> categories) {
+    categories.sort((a, b) {
+      final byType = a.type.compareTo(b.type);
+      return byType != 0
+          ? byType
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return categories;
   }
 }
