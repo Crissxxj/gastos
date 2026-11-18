@@ -299,6 +299,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         transaction: transaction,
                         category: category,
                         onTap: () => context.push('/movimiento/${transaction.id}'),
+                        onDelete: () => _deleteWithUndo(transaction),
                       ),
                     );
                   },

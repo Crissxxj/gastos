@@ -1,26 +1,30 @@
 # Gastos
 
-App **Android** (Flutter) para registrar ingresos y gastos, ver estadísticas y
-controlar presupuestos mensuales. Funciona **100 % offline**: todos los datos se
-guardan en el teléfono.
+App **Android** (Flutter) para registrar ingresos y gastos, ver estadísticas,
+controlar presupuestos mensuales y llevar el control de **deudas**, con
+**cuenta propia en la nube** (Firebase Auth + Firestore) y bloqueo con
+huella/PIN.
 
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Locale:** español (`es`)
-- **Estado:** Fase 8 completada + pendientes técnicos (CSV con presupuestos, icono adaptativo y APK release firmado) — app terminada
+- **Estado:** Fase 10 completada — app en la nube con login (Google / correo),
+  datos privados por cuenta, deudas y bloqueo biométrico
 
 ## Documentación del proyecto
 
 | Archivo | Contenido |
 |---|---|
 | `INSTRUCCIONES_APP_GASTOS.md` | Especificación funcional original (fases, modelo de datos, pantallas) |
-| `NOTAS.md` | Decisiones tomadas sobre ambigüedades, correcciones al stack y estado de las fases |
+| `NOTAS.md` | Decisiones tomadas sobre ambigüedades, correcciones al stack, migración a Firebase (§13) y mejoras (§14) |
 
 ## Stack
 
 | Necesidad | Paquete |
 |---|---|
 | Framework | Flutter 3.47.x / Dart 3.13.x |
-| Base de datos local | `drift` 2.35.3, `drift_flutter` 0.3.1, `sqlite3` 3.9.1 |
+| Nube | `firebase_core` 4.15.2, `firebase_auth` 6.7.1, `cloud_firestore` 6.10.2 |
+| Login | `google_sign_in` 7.2.0 (Google) + correo/contraseña de Firebase Auth |
+| Bloqueo | `local_auth` 2.3.0 (huella / rostro / PIN) |
 | Estado | `flutter_riverpod` 3.5.0 |
 | Navegación | `go_router` 18.1.4 |
 | Gráficos | `fl_chart` 1.3.1 |
@@ -28,7 +32,16 @@ guardan en el teléfono.
 | Fechas y moneda | `intl` 0.20.3 |
 | Preferencias | `shared_preferences` 2.5.6 |
 | Exportar/compartir | `csv` 8.0.0, `share_plus` 13.3.1, `path_provider` 2.1.6 |
-| Generación de código | `build_runner` 2.17.1, `drift_dev` 2.35.3 |
+
+## Datos y privacidad
+
+- Cada usuario solo puede leer y escribir sus propios datos:
+  `users/{uid}/transactions|categories|budgets|debts`.
+- Las reglas de seguridad están en `firestore.rules` (hay que pegarlas en la
+  consola de Firebase → Firestore → Reglas).
+- La app funciona sin conexión: Firestore guarda una caché local y sincroniza
+  al volver el internet.
+- Las contraseñas las gestiona Firebase Auth; la app nunca las almacena.
 
 ## Comandos
 
@@ -36,9 +49,6 @@ guardan en el teléfono.
 flutter pub get
 flutter analyze
 flutter test
-
-# Regenerar el código de drift (tras cambiar las tablas)
-dart run build_runner build
 
 # APK de release
 flutter build apk --release
@@ -51,8 +61,11 @@ flutter build apk --release
 - El *desugaring* de biblioteca core está habilitado (`desugar_jdk_libs:2.1.4`).
 - **Firma de release:** `android/keystore/gastos-release.keystore` (alias `gastos`,
   contraseñas en `android/key.properties`, no versionados). Si `key.properties`
-  no existe, el build de release cae a la firma de debug. Ver NOTAS.md §10b.
+  no existe, el build de release cae a la firma de debug.
 - **Icono adaptativo** (Android 8+): `mipmap-anydpi-v26/` con background de color
-  y foreground PNG; los `ic_launcher.png` previos cubren Android < 8.
+  y foreground PNG generado desde `icono_app.png`; los `ic_launcher.png`
+  previos cubren Android < 8.
+- **Google Sign-In:** las huellas SHA-1 de release y debug están registradas en
+  el proyecto de Firebase (`gastos-4ec22`).
 - El CSV exportado incluye los movimientos **y los presupuestos** (filas con
   tipo `Presupuesto`, mes `MM/yyyy`).

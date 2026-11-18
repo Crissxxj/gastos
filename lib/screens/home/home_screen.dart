@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants.dart';
 import '../../data/models.dart';
 import '../../data/repositories/transaction_repository.dart';
+import '../../providers/budget_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/empty_state.dart';
@@ -18,6 +20,61 @@ class HomeScreen extends ConsumerWidget {
 
   /// Número de movimientos que se listan bajo el resumen (§7.1).
   static const int recentLimit = 5;
+
+  /// Quita un movimiento con confirmación (Fase 10).
+  Future<void> _confirmAndDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Transaction transaction,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Quitar el movimiento?'),
+        content: const Text(
+          'Se eliminará de tu cuenta. No podrás recuperarlo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Quitar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final repository = ref.read(transactionRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await repository.delete(transaction.id);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo quitar el movimiento')),
+      );
+      return;
+    }
+
+    // Si era un gasto, se rearman los umbrales del presupuesto (§7.5).
+    if (transaction.type == TransactionType.expense.value) {
+      await ref
+          .read(budgetAlertServiceProvider)
+          .check(
+            categoryId: transaction.categoryId,
+            month: transaction.date,
+          );
+    }
+
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Movimiento quitado')),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,7 +143,12 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 4),
-          ..._recentMovements(context, transactionsAsync, categoriesAsync.value),
+          ..._recentMovements(
+            context,
+            ref,
+            transactionsAsync,
+            categoriesAsync.value,
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
@@ -124,6 +186,7 @@ class HomeScreen extends ConsumerWidget {
   /// hay que tomar los primeros [recentLimit] (NOTAS.md §4).
   List<Widget> _recentMovements(
     BuildContext context,
+    WidgetRef ref,
     AsyncValue<List<Transaction>> transactionsAsync,
     List<Category>? categories,
   ) {
@@ -152,6 +215,7 @@ class HomeScreen extends ConsumerWidget {
                 transaction: transaction,
                 category: category,
                 onTap: () => context.push('/movimiento/${transaction.id}'),
+                onDelete: () => _confirmAndDelete(context, ref, transaction),
               ),
         ];
       },

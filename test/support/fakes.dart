@@ -6,10 +6,12 @@ import 'package:gastos/core/constants.dart';
 import 'package:gastos/data/models.dart';
 import 'package:gastos/data/repositories/budget_repository.dart';
 import 'package:gastos/data/repositories/category_repository.dart';
+import 'package:gastos/data/repositories/debt_repository.dart';
 import 'package:gastos/data/repositories/transaction_repository.dart';
 import 'package:gastos/providers/auth_providers.dart';
 import 'package:gastos/providers/budget_providers.dart';
 import 'package:gastos/providers/category_providers.dart';
+import 'package:gastos/providers/debt_providers.dart';
 import 'package:gastos/providers/transaction_providers.dart';
 import 'package:gastos/services/auth_service.dart';
 import 'package:gastos/services/notification_service.dart';
@@ -21,6 +23,7 @@ class FakeStore {
   final Map<String, Category> categories = {};
   final Map<String, Transaction> transactions = {};
   final Map<String, Budget> budgets = {};
+  final Map<String, Debt> debts = {};
 
   final Map<int, void Function()> _changeListeners = {};
   int _nextListenerId = 0;
@@ -643,6 +646,128 @@ class InMemoryBudgetRepository implements BudgetRepository {
   }
 }
 
+/// Repositorio de deudas en memoria, con las mismas reglas que la
+/// implementación de Firestore (Fase 10): nombre y monto validados,
+/// fechas normalizadas y orden por pagada → prioridad → fecha de pago.
+class InMemoryDebtRepository implements DebtRepository {
+  InMemoryDebtRepository(this._store);
+
+  final FakeStore _store;
+
+  @override
+  Stream<List<Debt>> watchAll() => _watch(
+        () {
+          final list = _store.debts.values.toList();
+          list.sort((a, b) {
+            if (a.paid != b.paid) return a.paid ? 1 : -1;
+            final byPriority = b.priority.value.compareTo(a.priority.value);
+            if (byPriority != 0) return byPriority;
+            return a.dueDate.compareTo(b.dueDate);
+          });
+          return list;
+        },
+      );
+
+  @override
+  Future<Debt?> getById(String id) async => _store.debts[id];
+
+  @override
+  Future<String> create({
+    required String name,
+    required int totalCents,
+    required DateTime dueDate,
+    required DebtPriority priority,
+    String? note,
+  }) async {
+    _validate(name, totalCents);
+
+    final id = 'd${_store.debts.length + 1}'
+        '_${DateTime.now().microsecondsSinceEpoch}';
+    _store.debts[id] = Debt(
+      id: id,
+      name: name.trim(),
+      totalCents: totalCents,
+      dueDate: DebtRepository.normalizeDate(dueDate),
+      priority: priority,
+      paid: false,
+      note: _cleanNote(note),
+    );
+    _store.notifyChanges();
+    return id;
+  }
+
+  @override
+  Future<void> update({
+    required String id,
+    required String name,
+    required int totalCents,
+    required DateTime dueDate,
+    required DebtPriority priority,
+    required bool paid,
+    String? note,
+  }) async {
+    _validate(name, totalCents);
+    if (!_store.debts.containsKey(id)) {
+      throw StateError('No existe la deuda con id $id');
+    }
+
+    _store.debts[id] = Debt(
+      id: id,
+      name: name.trim(),
+      totalCents: totalCents,
+      dueDate: DebtRepository.normalizeDate(dueDate),
+      priority: priority,
+      paid: paid,
+      note: _cleanNote(note),
+    );
+    _store.notifyChanges();
+  }
+
+  @override
+  Future<void> setPaid(String id, bool paid) async {
+    final debt = _store.debts[id];
+    if (debt == null) return;
+    _store.debts[id] = debt.copyWith(paid: paid);
+    _store.notifyChanges();
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.debts.remove(id);
+    _store.notifyChanges();
+  }
+
+  static void _validate(String name, int totalCents) {
+    if (name.trim().isEmpty) throw const InvalidDebtNameException();
+    if (totalCents <= 0) throw const InvalidDebtAmountException();
+  }
+
+  static String? _cleanNote(String? note) {
+    final trimmed = note?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed.length > AppConstants.maxNoteLength
+        ? trimmed.substring(0, AppConstants.maxNoteLength)
+        : trimmed;
+  }
+
+  Stream<X> _watch<X>(X Function() compute) {
+    late StreamController<X> controller;
+    void emit() {
+      if (!controller.isClosed) controller.add(compute());
+    }
+
+    controller = StreamController<X>(
+      onListen: () {
+        final listenerId = _store.addChangeListener(emit);
+        controller.onCancel = () => _store.removeChangeListener(listenerId);
+        // Estado inicial: como hacen las snapshots() de Firestore.
+        emit();
+      },
+    );
+    return controller.stream;
+  }
+}
+
 /// Usuario falso: solo importa el `uid` (el resto lanza si se usa).
 class FakeUser implements fb.User {
   FakeUser(this.uid);
@@ -735,6 +860,7 @@ class TestHarness {
     categories = InMemoryCategoryRepository(store);
     transactions = InMemoryTransactionRepository(store);
     budgets = InMemoryBudgetRepository(store);
+    debts = InMemoryDebtRepository(store);
   }
 
   final String uid;
@@ -746,6 +872,7 @@ class TestHarness {
   late final InMemoryCategoryRepository categories;
   late final InMemoryTransactionRepository transactions;
   late final InMemoryBudgetRepository budgets;
+  late final InMemoryDebtRepository debts;
 
   /// Siembra las 12 categorías por defecto (§6).
   Future<void> seedCategories() => categories.ensureDefaults();
@@ -756,6 +883,7 @@ class TestHarness {
       transactionRepositoryProvider.overrideWithValue(transactions),
       categoryRepositoryProvider.overrideWithValue(categories),
       budgetRepositoryProvider.overrideWithValue(budgets),
+      debtRepositoryProvider.overrideWithValue(debts),
       bootstrapServiceProvider.overrideWithValue(FakeBootstrapService()),
       notificationServiceProvider.overrideWithValue(notifications),
     ],

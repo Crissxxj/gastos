@@ -1,5 +1,136 @@
 import '../../core/constants.dart';
 
+/// Prioridad de una deuda (Fase 10).
+enum DebtPriority {
+  low(0, 'Baja'),
+  medium(1, 'Media'),
+  high(2, 'Alta');
+
+  const DebtPriority(this.value, this.label);
+
+  /// Valor guardado en Firestore (int).
+  final int value;
+
+  /// Nombre visible.
+  final String label;
+
+  static DebtPriority fromValue(int value) => DebtPriority.values
+      .firstWhere((priority) => priority.value == value, orElse: () => medium);
+}
+
+/// Estado de una deuda según su fecha de pago (Fase 10).
+enum DebtStatus {
+  /// Ya está pagada.
+  paid,
+
+  /// La fecha de pago ya pasó y no está pagada.
+  overdue,
+
+  /// Aún tiene días para pagarla.
+  pending,
+}
+
+/// Deuda con una persona o entidad (Fase 10).
+///
+/// Modelo plano: vive en Firestore (colección `users/{uid}/debts`).
+/// El monto es en centavos y siempre positivo.
+class Debt {
+  const Debt({
+    required this.id,
+    required this.name,
+    required this.totalCents,
+    required this.dueDate,
+    required this.priority,
+    this.paid = false,
+    this.note,
+  });
+
+  /// Id del documento (`userId/debts/{id}`).
+  final String id;
+
+  /// A quién se le debe (1 a [AppConstants.maxNoteLength] caracteres).
+  final String name;
+
+  /// Monto en centavos (siempre positivo).
+  final int totalCents;
+
+  /// Fecha límite de pago, normalizada a medianoche local.
+  final DateTime dueDate;
+
+  /// Prioridad de la deuda (0 baja, 1 media, 2 alta).
+  final DebtPriority priority;
+
+  /// Ya la pagó.
+  final bool paid;
+
+  /// Nota opcional.
+  final String? note;
+
+  /// Estado de la deuda: pagada, vencida o pendiente.
+  DebtStatus status(DateTime today) {
+    if (paid) return DebtStatus.paid;
+    final todayDay = DateTime(today.year, today.month, today.day);
+    if (dueDate.isBefore(todayDay)) return DebtStatus.overdue;
+    return DebtStatus.pending;
+  }
+
+  /// Días que faltan para la fecha de pago (negativo si ya venció).
+  ///
+  /// Para una deuda pagada devuelve 0.
+  int daysRemaining(DateTime today) {
+    if (paid) return 0;
+    final todayDay = DateTime(today.year, today.month, today.day);
+    return dueDate.difference(todayDay).inDays;
+  }
+
+  Debt copyWith({
+    String? id,
+    String? name,
+    int? totalCents,
+    DateTime? dueDate,
+    DebtPriority? priority,
+    bool? paid,
+    String? note,
+  }) => Debt(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    totalCents: totalCents ?? this.totalCents,
+    dueDate: dueDate ?? this.dueDate,
+    priority: priority ?? this.priority,
+    paid: paid ?? this.paid,
+    note: note ?? this.note,
+  );
+
+  /// Firestore ↔ Dart.
+  Map<String, Object?> toMap() => {
+    'name': name,
+    'totalCents': totalCents,
+    'dueDate': dueDate.millisecondsSinceEpoch,
+    'priority': priority.value,
+    'paid': paid,
+    'note': note,
+  };
+
+  factory Debt.fromMap(String id, Map<String, Object?> map) => Debt(
+    id: id,
+    name: map['name'] as String? ?? '',
+    totalCents: map['totalCents'] as int? ?? 0,
+    dueDate: DateTime.fromMillisecondsSinceEpoch(
+      map['dueDate'] as int? ?? 0,
+    ),
+    priority: DebtPriority.fromValue(map['priority'] as int? ?? 1),
+    paid: map['paid'] as bool? ?? false,
+    note: map['note'] as String?,
+  );
+
+  @override
+  bool operator ==(Object other) => other is Debt && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+
 /// Categoría de gasto o ingreso (§6).
 ///
 /// Modelo plano: vive en Firestore (colección `users/{uid}/categories`),

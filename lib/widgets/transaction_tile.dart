@@ -11,11 +11,15 @@ class TransactionTile extends StatelessWidget {
     required this.transaction,
     required this.category,
     this.onTap,
+    this.onDelete,
   });
 
   final Transaction transaction;
   final Category category;
   final VoidCallback? onTap;
+
+  /// Pide borrar el movimiento (botón de quitar, Fase 10).
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +40,26 @@ class TransactionTile extends StatelessWidget {
       ),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(category.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Text(
-        '${isIncome ? '+' : '-'}${Formatters.money(transaction.amountCents)}',
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: isIncome ? AppConstants.incomeColor : theme.colorScheme.error,
-          fontWeight: FontWeight.w600,
-        ),
+      // Botón de quitar: borra el gasto o ingreso con una confirmación
+      // (Fase 10).
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${isIncome ? '+' : '-'}${Formatters.money(transaction.amountCents)}',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: isIncome ? AppConstants.incomeColor : theme.colorScheme.error,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (onDelete != null)
+            IconButton(
+              tooltip: 'Quitar',
+              icon: const Icon(Icons.close),
+              color: theme.colorScheme.onSurfaceVariant,
+              onPressed: onDelete,
+            ),
+        ],
       ),
     );
   }

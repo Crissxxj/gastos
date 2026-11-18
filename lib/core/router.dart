@@ -10,6 +10,8 @@ import '../screens/budgets/budget_form_screen.dart';
 import '../screens/budgets/budgets_screen.dart';
 import '../screens/categories/categories_screen.dart';
 import '../screens/categories/category_form_screen.dart';
+import '../screens/debts/debt_form_screen.dart';
+import '../screens/debts/debts_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/login/login_screen.dart';
@@ -93,6 +95,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/deudas',
+                name: 'deudas',
+                builder: (context, state) => const DebtsScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       // Alta y edición: van por encima de las pestañas, sin barra inferior.
@@ -135,6 +146,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'presupuesto',
         builder: (context, state) => BudgetFormScreen(
           categoryId: state.pathParameters['id'] ?? '',
+        ),
+      ),
+      // Deudas: alta y edición, fuera del shell (Fase 10).
+      GoRoute(
+        path: '/deuda/nueva',
+        name: 'deuda-nueva',
+        builder: (context, state) => const DebtFormScreen(),
+      ),
+      GoRoute(
+        path: '/deuda/:id',
+        name: 'deuda-editar',
+        builder: (context, state) => DebtFormScreen(
+          debtId: state.pathParameters['id'],
         ),
       ),
       // Ajustes: fuera del shell, sin barra inferior.
@@ -183,6 +207,11 @@ class AppShell extends StatelessWidget {
             icon: Icon(Icons.savings_outlined),
             selectedIcon: Icon(Icons.savings),
             label: 'Presupuestos',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.credit_card_off_outlined),
+            selectedIcon: Icon(Icons.credit_card_off),
+            label: 'Deudas',
           ),
         ],
       ),

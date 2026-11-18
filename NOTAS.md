@@ -319,3 +319,89 @@ vez cerradas las 8 fases del documento. **131 tests** y `flutter analyze` sin er
 | 7 | ✅ Completada | Listado de presupuestos por categoría con barra de progreso (verde < 70 %, amarillo 70-99 %, rojo ≥ 100 %), alta/edición/borrado del límite, notificaciones locales del 80 % y del 100 % con permiso `POST_NOTIFICATIONS`, **107 tests** y `flutter analyze` sin errores |
 | 8 | ✅ Completada | Ajustes: moneda configurable (símbolo, decimales 0-2, posición), tema persistente claro/oscuro/sistema, exportación a CSV con hoja de compartir, borrado de todos los datos con doble confirmación, icono de la app, **129 tests** y `flutter analyze` sin errores |
 | — | ✅ Pendientes técnicos | Post-Fase 8, con autorización del usuario: CSV con presupuestos, icono adaptativo y **APK release firmado** (`app-release.apk`, verificado con `apksigner`). **131 tests** y `flutter analyze` sin errores. Ver NOTAS.md §10b |
+| 9 | ✅ Completada | Migración a la nube (autorizada por el usuario, supera el §12 local del documento original): Firebase Auth (Google + correo/contraseña), Firestore por usuario, bloqueo con huella/PIN, reglas de seguridad, ids `String`, **104 tests** con repos en memoria |
+| 10 | ✅ Completada | Botón de quitar movimiento en Inicio e Historial, sección **Deudas** (pendiente/vencido/pagada, prioridad, días para pagar), icono nuevo con billetera, **104 tests** y `flutter analyze` sin errores |
+
+---
+
+## 13. Fase 9: migración a Firebase (nov-2026)
+
+Con autorización del usuario la app dejó de ser local (drift/SQLite) y ahora
+usa **Firebase Auth + Firestore**, con privacidad por cuenta.
+
+### Stack
+
+- `firebase_core 4.15.2`, `firebase_auth 6.7.1`, `cloud_firestore 6.10.2`,
+  `google_sign_in 7.2.0`, `local_auth 2.3.0` (drift eliminado).
+- El plugin `com.google.gms.google-services` 4.4.4 lee
+  `android/app/google-services.json` (commiteado: el repo es privado; la
+  seguridad real la dan las reglas de Firestore).
+
+### Datos
+
+- Colecciones: `users/{uid}/transactions`, `users/{uid}/categories`,
+  `users/{uid}/budgets`, `users/{uid}/debts` (Fase 10).
+- Los ids pasaron de `int` a `String` (doc ids de Firestore). Modelos planos en
+  `lib/data/models.dart` con `toMap`/`fromMap`; fechas como epoch millis.
+- El id del documento de presupuesto es determinista
+  (`Budget.docId = {categoryId}_{yyyyMM}`): no hay duplicados entre
+  dispositivos. En deudas el id lo asigna Firestore.
+- Totales y filtros se calculan **en el cliente** desde la consulta del rango
+  del mes: pocos documentos por mes y funciona igual sin conexión (caché
+  offline de Firestore).
+- `cloud_firestore` también exporta una clase `Transaction`: donde se importan
+  ambos se usa `import ... as fs`.
+
+### Autenticación
+
+- `lib/services/auth_service.dart`: correo/contraseña (registro + login) y
+  Google. Las contraseñas las gestiona Firebase Auth; la app nunca las guarda.
+- `google_sign_in` 7: `authenticate()` ya no devuelve `null`; en cancelación
+  lanza `GoogleSignInException` con código `canceled` (se traduce a `null`).
+  `account.authentication` es síncrono.
+- El router (`/login` + `refreshListenable`) decide por sesión; el `redirect`
+  además consulta `auth.currentUser` porque el stream puede tardar una
+  emisión.
+- `UserBootstrapService.ensureReady(uid)`: crea `users/{uid}` y siembra las 12
+  categorías por defecto la primera vez (interfaz `UserBootstrapper` para
+  testearla sin Firebase).
+
+### Seguridad
+
+- `firestore.rules`: cada usuario solo lee y escribe dentro de
+  `users/{su-uid}`. **El usuario debe pegarlas en la consola de Firebase
+  (Firestore → Reglas) y publicarlas.**
+- Bloqueo de app con huella/PIN (`local_auth`, `FlutterFragmentActivity`):
+  ajuste `appLockEnabled` persistido; pantalla de bloqueo al arrancar; si el
+  teléfono no tiene huella/PIN configurado, falla abierta para no dejar la app
+  inaccesible.
+- Keystore de release no versionado (`android/keystore/`, storepass
+  `gastos2026`); SHA-1 de release y debug registrados en Firebase.
+
+### Tests
+
+- `test/support/fakes.dart`: `FakeStore` + repositorios en memoria (categorías,
+  movimientos, presupuestos, deudas) con los mismos contratos que Firestore,
+  `FakeAuthService`, `FakeUser`, `FakeBootstrapService`,
+  `FakeNotificationService` y `TestHarness` (contenedor de Riverpod con todos
+  los overrides). Ningún test toca la red ni Firebase.
+- Hallazgo: los streams en memoria deben emitir el **estado inicial al
+  escuchar** (como `snapshots()` de Firestore), o los `.first` se cuelgan.
+
+---
+
+## 14. Fase 10: mejoras pedidas (nov-2026)
+
+- **Quitar un movimiento**: botón (X) en cada ficha, en Inicio (con
+  confirmación) e Historial (reutiliza borrar con "Deshacer").
+- **Deudas** (pestaña nueva): modelo `Debt` (nombre, monto en centavos, fecha
+  límite, prioridad baja/media/alta, pagada, nota) en `users/{uid}/debts`.
+  Tarjetas con estado **Pendiente / Vencida / Pagada**, "faltan N días para
+  pagar" (o "venció hace N días"), orden por prioridad + fecha de pago, marcar
+  pagada con confirmación, editar y eliminar.
+- **Categorías personalizadas**: ya existían (menú de Inicio → Categorías);
+  se verificaron con los tests de la Fase 5.
+- Icono nuevo: arte de billetera del usuario (`icono_app.png`, recortado
+  automáticamente), foregrounds adaptativos por densidad y color de fondo
+  negro (`#000000`).
+
