@@ -61,7 +61,8 @@ class CloudErrorState extends StatelessWidget {
     this.title = 'No se pudo cargar la información',
     this.message =
         'Revisa tu conexión a internet e inténtalo otra vez. Si ya tenías '
-        'datos, se recuperarán solos en cuanto vuelva la red.',
+        'datos, se recuperarán solos en cuanto vuelva la red. Si el problema '
+        'sigue, revisa que las reglas de Firestore estén publicadas.',
     super.key,
   });
 

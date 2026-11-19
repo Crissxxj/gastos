@@ -458,6 +458,16 @@ El usuario reportó que "todo sale cargando y se queda así". Causas y arreglo:
 - Desbordes encontrados y corregidos: el nombre del día en el Historial
   (ahora se recorta con puntos suspensivos) y la leyenda del gráfico de barras
   de Estadísticas (ahora baja de línea con `Wrap`).
+- **Menú inferior**: con 5 pestañas y nombres largos, "Estadísticas" y
+  "Presupuestos" se partían en dos líneas y se cortaban. Se ajustó la letra
+  (10) y el alto de la barra (80) para que quepan completos.
+- **Inicio** muestra una tarjeta de error con **Reintentar** (tanto el resumen
+  como los movimientos) en vez de ceros engañosos.
+- **Formularios** (movimiento, deuda, categoría, presupuesto): usan esqueletos
+  mientras cargan y, si la nube falla, avisan y dejan seguir escribiendo; ya no
+  pueden quedarse con la ruedita para siempre.
+- El estado de error recuerda revisar que las **reglas de Firestore** estén
+  publicadas (es la causa típica de `PERMISSION_DENIED`).
 - Total: **106 tests** y `flutter analyze` sin errores.
 
 

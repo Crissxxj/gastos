@@ -9,6 +9,7 @@ import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/amount_field.dart';
 import '../../widgets/category_chip.dart';
+import '../../widgets/skeleton.dart';
 
 /// Pantalla de alta y edición de movimientos (§7.2).
 class AddTransactionScreen extends ConsumerStatefulWidget {
@@ -53,16 +54,29 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   /// Carga el movimiento que se está editando.
   Future<void> _load(String id) async {
-    final transaction = await ref.read(transactionByIdProvider(id).future);
-    if (!mounted || transaction == null) return;
+    try {
+      final transaction = await ref.read(transactionByIdProvider(id).future);
+      if (!mounted || transaction == null) return;
 
-    setState(() {
-      _type = TransactionType.fromValue(transaction.type);
-      _categoryId = transaction.categoryId;
-      _date = transaction.date;
-      _amountController.text = Formatters.centsToInput(transaction.amountCents);
-      _noteController.text = transaction.note ?? '';
-    });
+      setState(() {
+        _type = TransactionType.fromValue(transaction.type);
+        _categoryId = transaction.categoryId;
+        _date = transaction.date;
+        _amountController.text = Formatters.centsToInput(
+          transaction.amountCents,
+        );
+        _noteController.text = transaction.note ?? '';
+      });
+    } catch (_) {
+      // Si la nube no contesta, se avisa y se deja el formulario vacío para
+      // poder escribir el movimiento igualmente (Fase 11).
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo cargar el movimiento; revisa tu conexión'),
+        ),
+      );
+    }
   }
 
   /// Cambia el tipo del movimiento y reinicia la categoría (§7.2).
@@ -262,12 +276,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                   ],
                 );
               },
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
+              loading: () => const SkeletonChips(),
               error: (_, _) => const Text('No se pudieron cargar las categorías.'),
             ),
             const SizedBox(height: 20),

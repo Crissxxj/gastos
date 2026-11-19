@@ -48,6 +48,20 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colorScheme.surfaceContainer,
         indicatorColor: colorScheme.secondaryContainer,
+        // Con 5 pestañas y nombres largos ("Estadísticas", "Presupuestos"),
+        // el texto se partía en dos líneas y se cortaba. Un poco más de alto
+        // y una letra algo menor lo mantienen en una sola línea.
+        height: 80,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 10,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected
+                ? colorScheme.onSurface
+                : colorScheme.onSurfaceVariant,
+          );
+        }),
       ),
       listTileTheme: const ListTileThemeData(
         shape: RoundedRectangleBorder(

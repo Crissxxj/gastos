@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/cloud_async.dart';
 import '../../core/constants.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../providers/category_providers.dart';
 import '../../widgets/color_picker.dart';
 import '../../widgets/icon_picker.dart';
+import '../../widgets/skeleton.dart';
 
 /// Formulario para crear o editar una categoría (§7.6).
 class CategoryFormScreen extends ConsumerStatefulWidget {
@@ -55,18 +57,28 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
 
   /// Carga la categoría que se está editando.
   Future<void> _load(String id) async {
-    final repository = ref.read(categoryRepositoryProvider);
-    final category = await repository.getById(id);
-    if (!mounted || category == null) return;
+    try {
+      final repository = ref.read(categoryRepositoryProvider);
+      final category = await withTimeout(repository.getById(id));
+      if (!mounted || category == null) return;
 
-    setState(() {
-      _loading = false;
-      _nameController.text = category.name;
-      _iconCode = category.iconCode;
-      _colorValue = category.colorValue;
-      // La categoría "Otros" está protegida y no se puede eliminar (§6).
-      _protected = category.isDefault && category.name == CategoryVisuals.otherName;
-    });
+      setState(() {
+        _loading = false;
+        _nameController.text = category.name;
+        _iconCode = category.iconCode;
+        _colorValue = category.colorValue;
+        // La categoría "Otros" está protegida y no se puede eliminar (§6).
+        _protected =
+            category.isDefault && category.name == CategoryVisuals.otherName;
+      });
+    } catch (_) {
+      // Si la nube no contesta, no se deja la ruedita para siempre (Fase 11).
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No se pudo cargar la categoría';
+      });
+    }
   }
 
   /// Guarda la categoría (nueva o editada).
@@ -176,7 +188,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       ),
       body: SafeArea(
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList(count: 6)
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [

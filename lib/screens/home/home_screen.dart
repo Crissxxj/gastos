@@ -136,7 +136,7 @@ class HomeScreen extends ConsumerWidget {
             onNext: controller.next,
           ),
           const SizedBox(height: 8),
-          _summary(totalsAsync),
+          _summary(context, ref, totalsAsync),
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -163,7 +163,11 @@ class HomeScreen extends ConsumerWidget {
   }
 
   /// Tarjeta de resumen con los totales del mes.
-  Widget _summary(AsyncValue<MonthTotals> totalsAsync) {
+  Widget _summary(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<MonthTotals> totalsAsync,
+  ) {
     return totalsAsync.when(
       data: (totals) => SummaryCard(
         key: const Key('summary-card'),
@@ -171,10 +175,31 @@ class HomeScreen extends ConsumerWidget {
         expenseCents: totals.expenseCents,
       ),
       loading: () => const SkeletonSummaryCard(key: Key('summary-loading')),
-      error: (_, _) => const SummaryCard(
-        key: Key('summary-card'),
-        incomeCents: 0,
-        expenseCents: 0,
+      error: (_, _) => Card(
+        key: const Key('summary-error'),
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.cloud_off,
+                color: Theme.of(context).colorScheme.outline,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('No se pudo cargar el resumen del mes'),
+              ),
+              TextButton(
+                onPressed: () {
+                  ref.invalidate(monthTotalsProvider);
+                  ref.invalidate(monthTransactionsProvider);
+                },
+                child: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -224,11 +249,13 @@ class HomeScreen extends ConsumerWidget {
         SkeletonListTile(),
         SkeletonListTile(),
       ],
-      error: (_, _) => const [
-        EmptyState(
-          icon: Icons.error_outline,
+      error: (_, _) => [
+        CloudErrorState(
           title: 'No se pudieron cargar los movimientos',
-          message: 'Inténtalo de nuevo en un momento.',
+          onRetry: () {
+            ref.invalidate(monthTransactionsProvider);
+            ref.invalidate(monthTotalsProvider);
+          },
         ),
       ],
     );

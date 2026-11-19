@@ -49,16 +49,27 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
 
   /// Carga la deuda que se está editando.
   Future<void> _load(String id) async {
-    final debt = await ref.read(debtByIdProvider(id).future);
-    if (!mounted || debt == null) return;
+    try {
+      final debt = await ref.read(debtByIdProvider(id).future);
+      if (!mounted || debt == null) return;
 
-    setState(() {
-      _nameController.text = debt.name;
-      _noteController.text = debt.note ?? '';
-      _amountController.text = Formatters.centsToInput(debt.totalCents);
-      _dueDate = debt.dueDate;
-      _priority = debt.priority;
-    });
+      setState(() {
+        _nameController.text = debt.name;
+        _noteController.text = debt.note ?? '';
+        _amountController.text = Formatters.centsToInput(debt.totalCents);
+        _dueDate = debt.dueDate;
+        _priority = debt.priority;
+      });
+    } catch (_) {
+      // Si la nube no contesta, se avisa en vez de dejar la pantalla a medias
+      // (Fase 11).
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo cargar la deuda; revisa tu conexión'),
+        ),
+      );
+    }
   }
 
   Future<void> _pickDate() async {

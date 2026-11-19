@@ -8,6 +8,7 @@ import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
 import '../../widgets/amount_field.dart';
 import '../../widgets/budget_progress_bar.dart';
+import '../../widgets/skeleton.dart';
 
 /// Pantalla para poner, cambiar o quitar el límite mensual de una categoría
 /// (§7.5).
@@ -44,16 +45,28 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
 
   /// Carga el límite actual de la categoría.
   Future<void> _load() async {
-    final budget = await ref.read(budgetForCategoryProvider(widget.categoryId).future);
-    if (!mounted) return;
+    try {
+      final budget = await ref.read(
+        budgetForCategoryProvider(widget.categoryId).future,
+      );
+      if (!mounted) return;
 
-    setState(() {
-      _loading = false;
-      _hasLimit = budget != null;
-      if (budget != null) {
-        _limitController.text = Formatters.centsToInput(budget.limitCents);
-      }
-    });
+      setState(() {
+        _loading = false;
+        _hasLimit = budget != null;
+        if (budget != null) {
+          _limitController.text = Formatters.centsToInput(budget.limitCents);
+        }
+      });
+    } catch (_) {
+      // Si la nube no contesta, se muestra el formulario igualmente para
+      // poder escribir el límite (Fase 11: nunca dejar la ruedita).
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No se pudo cargar el límite actual';
+      });
+    }
   }
 
   /// Guarda el límite y pide el permiso de notificaciones la primera vez
@@ -145,7 +158,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Presupuesto')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonList(count: 5)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [

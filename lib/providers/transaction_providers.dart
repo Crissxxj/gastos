@@ -54,9 +54,11 @@ final monthTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
 final filteredTransactionsProvider =
     StreamProvider.family<List<Transaction>, TransactionFilter>((ref, filter) {
       final month = ref.watch(selectedMonthProvider);
-      return ref.watch(transactionRepositoryProvider).watchMonth(
-        month,
-        filter: filter,
+      return withInitialTimeout(
+        ref.watch(transactionRepositoryProvider).watchMonth(
+          month,
+          filter: filter,
+        ),
       );
     });
 
