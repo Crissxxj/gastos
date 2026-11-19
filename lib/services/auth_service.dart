@@ -38,10 +38,16 @@ String authErrorMessage(Object error) {
 ///
 /// Las contraseñas **nunca** salen de la app sin cifrar: las gestiona
 /// Firebase Auth, que solo acepta y devuelve tokens de sesión.
+///
+/// Todos los métodos tienen un tiempo límite: si el servidor no contesta, se
+/// avisa al usuario en vez de dejarlo esperando (Fase 11).
 class AuthService {
   AuthService();
 
-  /// Sesión de Firebase. Lazy: los doubles de prueba construyen la clase sin
+  /// Tiempo máximo que se espera una respuesta del servidor de login.
+  static const Duration requestTimeout = Duration(seconds: 30);
+
+  /// Sesión de Firebase. Lazy: los dobles de prueba construyen la clase sin
   /// tener Firebase inicializado.
   FirebaseAuth get _auth => FirebaseAuth.instance;
 
@@ -56,10 +62,18 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final credential = await _auth.createUserWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    );
+    final credential = await _auth
+        .createUserWithEmailAndPassword(
+          email: email.trim(),
+          password: password,
+        )
+        .timeout(
+          requestTimeout,
+          onTimeout: () => throw FirebaseAuthException(
+            code: 'network-request-failed',
+            message: 'El servidor tardó demasiado en responder',
+          ),
+        );
     return credential.user!;
   }
 
@@ -68,10 +82,18 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final credential = await _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    );
+    final credential = await _auth
+        .signInWithEmailAndPassword(
+          email: email.trim(),
+          password: password,
+        )
+        .timeout(
+          requestTimeout,
+          onTimeout: () => throw FirebaseAuthException(
+            code: 'network-request-failed',
+            message: 'El servidor tardó demasiado en responder',
+          ),
+        );
     return credential.user!;
   }
 
@@ -100,9 +122,17 @@ class AuthService {
       );
     }
 
-    final credential = await _auth.signInWithCredential(
-      GoogleAuthProvider.credential(idToken: idToken),
-    );
+    final credential = await _auth
+        .signInWithCredential(
+          GoogleAuthProvider.credential(idToken: idToken),
+        )
+        .timeout(
+          requestTimeout,
+          onTimeout: () => throw FirebaseAuthException(
+            code: 'network-request-failed',
+            message: 'El servidor tardó demasiado en responder',
+          ),
+        );
     return credential.user;
   }
 
@@ -131,13 +161,18 @@ class UserBootstrapService implements UserBootstrapper {
 
   @override
   Future<void> ensureReady(String uid) async {
+    // Con tiempo límite: si el servidor no contesta, la app sigue funcionando
+    // (se reintentará al abrirla de nuevo) en vez de quedarse cargando
+    // (Fase 11).
     final userDoc = db.collection('users').doc(uid);
-    final snapshot = await userDoc.get();
+    final snapshot = await userDoc.get().timeout(const Duration(seconds: 20));
     if (!snapshot.exists) {
-      await userDoc.set({
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      await userDoc
+          .set({
+            'createdAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(const Duration(seconds: 20));
     }
-    await categories.ensureDefaults();
+    await categories.ensureDefaults().timeout(const Duration(seconds: 20));
   }
 }

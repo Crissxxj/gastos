@@ -1,3 +1,4 @@
+import '../core/cloud_async.dart';
 import '../data/repositories/budget_repository.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/transaction_repository.dart';
@@ -19,8 +20,8 @@ class DataResetService {
 
   /// Borra movimientos, presupuestos y categorías propias.
   Future<void> reset() async {
-    await transactions.deleteAll();
-    await budgets.deleteAll();
-    await categories.restoreDefaults();
+    await withTimeout(transactions.deleteAll());
+    await withTimeout(budgets.deleteAll());
+    await withTimeout(categories.restoreDefaults());
   }
 }

@@ -49,5 +49,7 @@ final budgetsForMonthProvider =
 final budgetForCategoryProvider =
     FutureProvider.family<Budget?, String>((ref, categoryId) {
   final month = ref.watch(selectedMonthProvider);
-  return ref.watch(budgetRepositoryProvider).getForCategory(categoryId, month);
+  return withTimeout(
+    ref.watch(budgetRepositoryProvider).getForCategory(categoryId, month),
+  );
 });

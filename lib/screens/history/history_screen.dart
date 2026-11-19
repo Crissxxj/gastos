@@ -353,10 +353,16 @@ class _DayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Row(
         children: [
-          Text(
-            Formatters.day(date),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.primary,
+          // Flexible: si el nombre del día es muy largo (texto grande del
+          // sistema) se recorta con puntos suspensivos en vez de desbordarse.
+          Flexible(
+            child: Text(
+              Formatters.day(date),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
           const SizedBox(width: 12),

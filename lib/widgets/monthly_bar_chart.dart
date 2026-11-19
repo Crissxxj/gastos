@@ -109,14 +109,17 @@ class MonthlyBarChart extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // Wrap: si la letra es grande o la pantalla angosta, la leyenda baja
+        // a la línea siguiente en vez de desbordarse.
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 24,
+          runSpacing: 8,
           children: [
             _LegendChip(
               color: AppConstants.incomeColor,
               label: 'Ingresos',
             ),
-            const SizedBox(width: 24),
             _LegendChip(color: theme.colorScheme.error, label: 'Gastos'),
           ],
         ),

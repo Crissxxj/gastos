@@ -88,16 +88,20 @@ final lastMonthsTotalsProvider =
 final categorySpendingProvider =
     FutureProvider.family<int, String>((ref, categoryId) {
   final month = ref.watch(selectedMonthProvider);
-  return ref.watch(transactionRepositoryProvider).getCategorySpending(
-    categoryId,
-    month,
+  return withTimeout(
+    ref.watch(transactionRepositoryProvider).getCategorySpending(
+      categoryId,
+      month,
+    ),
   );
 });
 
 /// Un movimiento concreto, para la pantalla de edición.
 final transactionByIdProvider =
     FutureProvider.family<Transaction?, String>((ref, id) {
-  return ref.watch(transactionRepositoryProvider).getById(id);
+  return withTimeout(
+    ref.watch(transactionRepositoryProvider).getById(id),
+  );
 });
 
 /// Filtros del historial: tipo, categoría y búsqueda por nota (§7.3).

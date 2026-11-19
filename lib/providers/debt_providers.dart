@@ -25,5 +25,5 @@ final debtsProvider = StreamProvider<List<Debt>>((ref) {
 
 /// Una deuda concreta, para la pantalla de edición.
 final debtByIdProvider = FutureProvider.family<Debt?, String>((ref, id) {
-  return ref.watch(debtRepositoryProvider).getById(id);
+  return withTimeout(ref.watch(debtRepositoryProvider).getById(id));
 });

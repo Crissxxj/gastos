@@ -35,5 +35,5 @@ final categoriesByTypeProvider =
 /// Una categoría concreta, para la pantalla de presupuesto.
 final categoryByIdProvider =
     FutureProvider.family<Category?, String>((ref, id) {
-  return ref.watch(categoryRepositoryProvider).getById(id);
+  return withTimeout(ref.watch(categoryRepositoryProvider).getById(id));
 });

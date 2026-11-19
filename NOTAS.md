@@ -321,7 +321,7 @@ vez cerradas las 8 fases del documento. **131 tests** y `flutter analyze` sin er
 | — | ✅ Pendientes técnicos | Post-Fase 8, con autorización del usuario: CSV con presupuestos, icono adaptativo y **APK release firmado** (`app-release.apk`, verificado con `apksigner`). **131 tests** y `flutter analyze` sin errores. Ver NOTAS.md §10b |
 | 9 | ✅ Completada | Migración a la nube (autorizada por el usuario, supera el §12 local del documento original): Firebase Auth (Google + correo/contraseña), Firestore por usuario, bloqueo con huella/PIN, reglas de seguridad, ids `String`, **104 tests** con repos en memoria |
 | 10 | ✅ Completada | Botón de quitar movimiento en Inicio e Historial, sección **Deudas** (pendiente/vencido/pagada, prioridad, días para pagar), icono nuevo con billetera, **104 tests** y `flutter analyze` sin errores |
-| 11 | ✅ Completada | Carga sin quedadas: esqueletos de carga en vez de ruedita, timeout de 12 s con estado de error y botón Reintentar, caché en disco de Firestore (arranque instantáneo y uso sin internet) y tiempo límite en el bloqueo biométrico, **104 tests** y `flutter analyze` sin errores |
+| 11 | ✅ Completada | Carga sin quedadas: esqueletos de carga en vez de ruedita, timeout de 12 s con estado de error y botón Reintentar, caché en disco de Firestore (arranque instantáneo y uso sin internet), tiempo límite en el bloqueo biométrico y en todas las consultas, y revisión visual de las 10 pantallas (claro/oscuro, pantalla angosta y letra grande), **106 tests** y `flutter analyze` sin errores |
 
 ---
 
@@ -438,7 +438,26 @@ El usuario reportó que "todo sale cargando y se queda así". Causas y arreglo:
   al volver la red, sincroniza sola.
 - **Bloqueo biométrico con tiempo límite** (45 s) para que la pantalla de
   bloqueo nunca se quede esperando al sistema.
+- **Consultas puntuales y servicios con tiempo límite** (`withTimeout`, 12 s):
+  un movimiento, una categoría, un presupuesto, una deuda, el CSV y el borrado
+  de datos. El login espera como máximo 30 s y la preparación de la cuenta
+  nueva 20 s.
 - Se mantienen las rueditas pequeñas **dentro de los botones** (guardar,
   exportar): esas son acciones del usuario, no cargas de contenido.
+
+### Revisión visual (todas las pantallas)
+
+- **`test/screenshots_test.dart`** genera un PNG por pantalla (login, inicio,
+  historial, estadísticas, presupuestos, categorías, deudas, formulario de
+  deuda, ajustes, formulario de movimiento y estado de error) en la carpeta
+  temporal del sistema. Además **falla si alguna pantalla se desborda**, así
+  que sirve de red de seguridad.
+- **`test/visual_stress_test.dart`**: monta las 10 pantallas con pantalla
+  angosta (320 dp), letra grande del sistema (130 %) y **tema claro y oscuro**;
+  si algo se desborda, el test falla.
+- Desbordes encontrados y corregidos: el nombre del día en el Historial
+  (ahora se recorta con puntos suspensivos) y la leyenda del gráfico de barras
+  de Estadísticas (ahora baja de línea con `Wrap`).
+- Total: **106 tests** y `flutter analyze` sin errores.
 
 

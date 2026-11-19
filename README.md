@@ -7,15 +7,16 @@ huella/PIN.
 
 - **Paquete / app id:** `com.awachipipi.gastos`
 - **Locale:** español (`es`)
-- **Estado:** Fase 10 completada — app en la nube con login (Google / correo),
-  datos privados por cuenta, deudas y bloqueo biométrico
+- **Estado:** Fase 11 completada — app en la nube con login (Google / correo),
+  datos privados por cuenta, deudas, bloqueo biométrico, carga con esqueletos
+  (sin rueditas infinitas) y uso sin conexión
 
 ## Documentación del proyecto
 
 | Archivo | Contenido |
 |---|---|
 | `INSTRUCCIONES_APP_GASTOS.md` | Especificación funcional original (fases, modelo de datos, pantallas) |
-| `NOTAS.md` | Decisiones tomadas sobre ambigüedades, correcciones al stack, migración a Firebase (§13) y mejoras (§14) |
+| `NOTAS.md` | Decisiones tomadas sobre ambigüedades, correcciones al stack, migración a Firebase (§13), mejoras (§14) y carga sin bloqueos + revisión visual (§15) |
 
 ## Stack
 

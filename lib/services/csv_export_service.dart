@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/cloud_async.dart';
 import '../core/constants.dart';
 import '../core/formatters.dart';
 import '../data/repositories/budget_repository.dart';
@@ -64,8 +65,10 @@ class CsvExportService {
   /// Los movimientos van primero y, al final, los presupuestos de todos los
   /// meses que tengan uno.
   Future<List<List<String>>> buildRows() async {
-    final movements = await transactions.getAll();
-    final all = await categories.getAll();
+    // Con timeout: si el servidor no contesta, el usuario recibe un error
+    // claro en vez de quedarse esperando (Fase 11).
+    final movements = await withTimeout(transactions.getAll());
+    final all = await withTimeout(categories.getAll());
     final names = {for (final category in all) category.id: category.name};
 
     final rows = [
@@ -79,7 +82,7 @@ class CsvExportService {
         ],
     ];
 
-    for (final budget in await budgets.getAll()) {
+    for (final budget in await withTimeout(budgets.getAll())) {
       rows.add([
         _monthKey(budget.year, budget.month),
         'Presupuesto',
