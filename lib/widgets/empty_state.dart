@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 /// Estado vacío reutilizable (mensaje amigable + acción opcional).
@@ -53,9 +55,11 @@ class EmptyState extends StatelessWidget {
 
 /// Estado de error de los datos que vienen de la nube (Fase 11).
 ///
-/// Avisa de que no se pudo cargar y ofrece **reintentar** a un toque, para
-/// que la pantalla nunca se quede bloqueada.
-class CloudErrorState extends StatelessWidget {
+/// Avisa de que no se pudo cargar y ofrece **reintentar** a un toque. Además
+/// **reintenta solo** cada pocos segundos: así, si la red vuelve o el problema
+/// era temporal, la pantalla se recupera sin que el usuario tenga que pulsar
+/// nada (y al volver a la pantalla también se vuelve a intentar).
+class CloudErrorState extends StatefulWidget {
   const CloudErrorState({
     required this.onRetry,
     this.title = 'No se pudo cargar la información',
@@ -73,15 +77,61 @@ class CloudErrorState extends StatelessWidget {
   final String message;
 
   @override
+  State<CloudErrorState> createState() => _CloudErrorStateState();
+}
+
+class _CloudErrorStateState extends State<CloudErrorState> {
+  Timer? _retryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleRetry();
+  }
+
+  /// Reintenta solo mientras la pantalla siga mostrando el error.
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      widget.onRetry();
+      _scheduleRetry();
+    });
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return EmptyState(
       icon: Icons.cloud_off,
-      title: title,
-      message: message,
-      action: FilledButton.icon(
-        onPressed: onRetry,
-        icon: const Icon(Icons.refresh),
-        label: const Text('Reintentar'),
+      title: widget.title,
+      message: widget.message,
+      action: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FilledButton.icon(
+            onPressed: () {
+              widget.onRetry();
+              _scheduleRetry();
+            },
+            icon: const Icon(Icons.refresh),
+            label: const Text('Reintentar'),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Reintentando automáticamente…',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

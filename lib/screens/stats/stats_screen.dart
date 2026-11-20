@@ -6,11 +6,11 @@ import '../../core/stats_summary.dart';
 import '../../data/models.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/transaction_providers.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/month_selector.dart';
 import '../../widgets/monthly_bar_chart.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/spending_pie_chart.dart';
-
 /// Pantalla de Estadísticas: gráfico circular de gastos por categoría,
 /// gráfico de barras de los últimos 6 meses y la categoría en la que más se
 /// gastó (§7.4).
@@ -30,10 +30,30 @@ class StatsScreen extends ConsumerWidget {
     };
 
     final controller = ref.read(selectedMonthProvider.notifier);
+    final hasError = spendingAsync.hasError || monthsAsync.hasError;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Estadísticas')),
-      body: ListView(
+      body: hasError
+          ? Column(
+              children: [
+                MonthSelector(
+                  month: month,
+                  onPrevious: controller.previous,
+                  onNext: controller.next,
+                ),
+                Expanded(
+                  child: CloudErrorState(
+                    title: 'No se pudieron cargar las estadísticas',
+                    onRetry: () {
+                      ref.invalidate(spendingByCategoryProvider(month));
+                      ref.invalidate(lastMonthsTotalsProvider(month));
+                    },
+                  ),
+                ),
+              ],
+            )
+          : ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           MonthSelector(

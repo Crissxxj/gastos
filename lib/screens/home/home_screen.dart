@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -136,7 +138,7 @@ class HomeScreen extends ConsumerWidget {
             onNext: controller.next,
           ),
           const SizedBox(height: 8),
-          _summary(context, ref, totalsAsync),
+          _summary(ref, totalsAsync),
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -163,11 +165,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   /// Tarjeta de resumen con los totales del mes.
-  Widget _summary(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<MonthTotals> totalsAsync,
-  ) {
+  Widget _summary(WidgetRef ref, AsyncValue<MonthTotals> totalsAsync) {
     return totalsAsync.when(
       data: (totals) => SummaryCard(
         key: const Key('summary-card'),
@@ -175,31 +173,12 @@ class HomeScreen extends ConsumerWidget {
         expenseCents: totals.expenseCents,
       ),
       loading: () => const SkeletonSummaryCard(key: Key('summary-loading')),
-      error: (_, _) => Card(
+      error: (_, _) => _SummaryErrorCard(
         key: const Key('summary-error'),
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: [
-              Icon(
-                Icons.cloud_off,
-                color: Theme.of(context).colorScheme.outline,
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text('No se pudo cargar el resumen del mes'),
-              ),
-              TextButton(
-                onPressed: () {
-                  ref.invalidate(monthTotalsProvider);
-                  ref.invalidate(monthTransactionsProvider);
-                },
-                child: const Text('Reintentar'),
-              ),
-            ],
-          ),
-        ),
+        onRetry: () {
+          ref.invalidate(monthTotalsProvider);
+          ref.invalidate(monthTransactionsProvider);
+        },
       ),
     );
   }
@@ -258,6 +237,67 @@ class HomeScreen extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Tarjeta compacta de error del resumen, que también se reintenta sola.
+class _SummaryErrorCard extends StatefulWidget {
+  const _SummaryErrorCard({required this.onRetry, super.key});
+
+  final VoidCallback onRetry;
+
+  @override
+  State<_SummaryErrorCard> createState() => _SummaryErrorCardState();
+}
+
+class _SummaryErrorCardState extends State<_SummaryErrorCard> {
+  Timer? _retryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleRetry();
+  }
+
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      widget.onRetry();
+      _scheduleRetry();
+    });
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off, color: theme.colorScheme.outline),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('No se pudo cargar el resumen del mes')),
+            TextButton(
+              onPressed: () {
+                widget.onRetry();
+                _scheduleRetry();
+              },
+              child: const Text('Reintentar'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

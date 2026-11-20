@@ -432,6 +432,16 @@ El usuario reportó que "todo sale cargando y se queda así". Causas y arreglo:
   estado de error **amigable** con botón **Reintentar**
   (`CloudErrorState`), en vez de quedarse cargando. El stream no se cierra:
   si más tarde llegan datos, la pantalla se recupera sola.
+  - **Corrección importante:** `Stream.timeout` también dispara cuando hay un
+    silencio **después** de haber cargado (Firestore solo emite cuando algo
+    cambia), así que la pantalla volvía a "error" a los 12 s y había que pulsar
+    Reintentar una y otra vez. Ahora el tiempo límite es **solo hasta el primer
+    dato**; los silencios posteriores son normales. Hay un test que lo fija
+    (`test/core/cloud_async_test.dart`).
+- **Auto-reintento**: los estados de error (`CloudErrorState` y la tarjeta del
+  resumen de Inicio) vuelven a pedir los datos solos cada 6 s mientras sigan
+  visibles. Así, al volver a una pantalla o cuando la red se recupera, la app
+  se arregla sin que el usuario pulse nada.
 - **Caché en disco de Firestore** (`main.dart`):
   `settings = Settings(persistenceEnabled: true, cacheSizeBytes: UNLIMITED)`.
   La app abre al instante con los datos descargados y funciona sin internet;

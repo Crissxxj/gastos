@@ -2,7 +2,11 @@
 ///
 /// La idea: si el servidor no contesta (sin internet, reglas sin publicar,
 /// señal mala), la pantalla **no** se queda con la ruedita para siempre:
-/// después de [initialTimeout] se avisa y se puede reintentar.
+/// después de [kInitialDataTimeout] se avisa y se puede reintentar.
+///
+/// Importante: el tiempo límite es **solo hasta el primer dato**. Una vez que
+/// la pantalla ya tiene información, un silencio normal (nadie movió nada) no
+/// debe convertirla en error.
 library;
 
 import 'dart:async';
@@ -10,16 +14,58 @@ import 'dart:async';
 /// Tiempo que se espera el primer dato antes de avisar.
 const Duration kInitialDataTimeout = Duration(seconds: 12);
 
-/// Emite un error si el stream no entrega ningún evento en [timeout].
+/// Emite un error si el stream no entrega **su primer evento** en [timeout].
 ///
-/// El stream **no** se cierra: si más tarde llegan datos (por ejemplo, se
-/// recuperó la conexión), la pantalla vuelve a mostrar la información con
-/// normalidad.
+/// A diferencia de `Stream.timeout`, deja de contar en cuanto llega el primer
+/// dato: los silencios posteriores (por ejemplo, un mes sin movimientos) son
+/// normales y no deben mostrar un error.
+///
+/// El stream **no** se cierra al vencer el tiempo: si más tarde llegan datos
+/// (por ejemplo, se recuperó la conexión), la pantalla vuelve a mostrarlos.
 Stream<T> withInitialTimeout<T>(
   Stream<T> stream, {
   Duration timeout = kInitialDataTimeout,
 }) {
-  return stream.timeout(timeout);
+  late final StreamController<T> controller;
+  StreamSubscription<T>? subscription;
+  Timer? timer;
+  var receivedFirst = false;
+
+  controller = StreamController<T>(
+    onListen: () {
+      timer = Timer(timeout, () {
+        if (receivedFirst) return;
+        controller.addError(
+          TimeoutException(
+            'La nube tardó demasiado en responder',
+            timeout,
+          ),
+        );
+      });
+
+      subscription = stream.listen(
+        (event) {
+          receivedFirst = true;
+          timer?.cancel();
+          timer = null;
+          controller.add(event);
+        },
+        onError: controller.addError,
+        onDone: () {
+          timer?.cancel();
+          controller.close();
+        },
+      );
+    },
+    onPause: () => subscription?.pause(),
+    onResume: () => subscription?.resume(),
+    onCancel: () async {
+      timer?.cancel();
+      await subscription?.cancel();
+    },
+  );
+
+  return controller.stream;
 }
 
 /// Lanza un error si el futuro no termina en [timeout].
@@ -36,4 +82,3 @@ Future<T> withTimeout<T>(
     onTimeout: () => throw TimeoutException(message, timeout),
   );
 }
-
