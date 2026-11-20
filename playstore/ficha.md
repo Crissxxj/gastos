@@ -65,9 +65,9 @@ personal. Tú decides qué registrar.
 | Categoría | Finanzas |
 | Etiquetas | Finanzas personales, Presupuesto, Ahorro |
 | Correo de contacto | 0955092903@aitec.edu.ec |
-| Sitio web | (URL donde publiques `docs/privacidad.html`) |
-| Política de privacidad | (URL de `docs/privacidad.html`) |
-| Eliminación de cuenta | (URL de `docs/eliminar-cuenta.html`) |
+| Sitio web | https://crissxxj.github.io/gastos-legal/ |
+| Política de privacidad | https://crissxxj.github.io/gastos-legal/privacidad.html |
+| Eliminación de cuenta | https://crissxxj.github.io/gastos-legal/eliminar-cuenta.html |
 
 ## Seguridad de los datos (formulario de Play)
 

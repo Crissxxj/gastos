@@ -37,6 +37,14 @@ abstract final class AppConstants {
 
   /// Color de los ingresos en la interfaz.
   static const Color incomeColor = Color(0xFF2E7D32);
+
+  /// Política de privacidad publicada (Play Store).
+  static const String privacyPolicyUrl =
+      'https://crissxxj.github.io/gastos-legal/privacidad.html';
+
+  /// Página con las instrucciones para eliminar la cuenta.
+  static const String deleteAccountUrl =
+      'https://crissxxj.github.io/gastos-legal/eliminar-cuenta.html';
 }
 
 /// Tipo de movimiento: gasto o ingreso (§6).

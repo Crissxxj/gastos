@@ -502,6 +502,11 @@ El usuario reportó que "todo sale cargando y se queda así". Causas y arreglo:
 - **Web**: `docs/eliminar-cuenta.html` y `docs/privacidad.html` listos para
   publicar (GitHub Pages, Firebase Hosting o Google Sites). El correo de
   contacto está en ambas páginas.
+  - **Publicadas** en GitHub Pages (repo público `Crissxxj/gastos-legal`):
+    `https://crissxxj.github.io/gastos-legal/privacidad.html` y
+    `https://crissxxj.github.io/gastos-legal/eliminar-cuenta.html`.
+  - En la app, Ajustes → Acerca de → Política de privacidad abre el enlace
+    (`url_launcher`).
 
 ### Pendiente antes de publicar
 

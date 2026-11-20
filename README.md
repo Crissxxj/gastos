@@ -46,9 +46,11 @@ huella/PIN.
 - **Eliminar cuenta:** Ajustes → Cuenta → Eliminar cuenta borra la cuenta y
   todos sus datos (movimientos, categorías, presupuestos y deudas). Requisito
   de Play Store.
-- **Páginas web para Play:** `docs/privacidad.html` (política de privacidad) y
-  `docs/eliminar-cuenta.html` (instrucciones de borrado). Hay que publicarlas
-  en una URL pública (GitHub Pages, Firebase Hosting o Google Sites).
+- **Páginas web para Play:** ya publicadas en GitHub Pages:
+  - https://crissxxj.github.io/gastos-legal/privacidad.html
+  - https://crissxxj.github.io/gastos-legal/eliminar-cuenta.html
+  (código fuente en el repo público `Crissxxj/gastos-legal` y en `docs/`).
+- **En la app:** Ajustes → Acerca de → Política de privacidad abre la página.
 
 ## Comandos
 
