@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos/providers/settings_provider.dart';
 import 'package:gastos/screens/settings/settings_screen.dart';
+import 'package:gastos/services/account_deletion_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fakes.dart';
@@ -61,6 +62,7 @@ void main() {
 
     expect(find.text('Exportar a CSV'), findsOneWidget);
     expect(find.text('Borrar todos los datos'), findsOneWidget);
+    expect(find.text('Eliminar cuenta'), findsOneWidget);
     expect(find.text('Del sistema'), findsOneWidget);
 
     await teardownTree(tester);
@@ -98,6 +100,65 @@ void main() {
     await settle(tester);
 
     expect(find.text('¿Seguro?'), findsNothing);
+
+    await teardownTree(tester);
+  });
+
+  testWidgets('eliminar la cuenta pide confirmación y contraseña', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+
+    await tester.tap(find.text('Eliminar cuenta'));
+    await settle(tester);
+
+    expect(find.text('¿Eliminar tu cuenta?'), findsOneWidget);
+
+    await tester.tap(find.text('Continuar'));
+    await settle(tester);
+
+    expect(find.text('Confirma tu contraseña'), findsOneWidget);
+
+    // Cancelar no borra nada.
+    await tester.tap(find.text('Cancelar'));
+    await settle(tester);
+    expect(harness.accountDeletion.calls, 0);
+
+    // Repetir y confirmar con la contraseña.
+    await tester.tap(find.text('Eliminar cuenta'));
+    await settle(tester);
+    await tester.tap(find.text('Continuar'));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextField).last, 'secreta');
+    await tester.tap(find.widgetWithText(FilledButton, 'Eliminar cuenta'));
+    await settle(tester);
+
+    expect(harness.accountDeletion.calls, 1);
+    expect(harness.accountDeletion.passwords, ['secreta']);
+
+    await teardownTree(tester);
+  });
+
+  testWidgets('eliminar la cuenta muestra el error del servidor', (
+    tester,
+  ) async {
+    harness.accountDeletion.error = const AccountDeletionException(
+      'La contraseña no es correcta',
+    );
+
+    await pumpSettings(tester);
+
+    await tester.tap(find.text('Eliminar cuenta'));
+    await settle(tester);
+    await tester.tap(find.text('Continuar'));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextField).last, 'mala');
+    await tester.tap(find.widgetWithText(FilledButton, 'Eliminar cuenta'));
+    await settle(tester);
+
+    expect(find.text('La contraseña no es correcta'), findsOneWidget);
 
     await teardownTree(tester);
   });

@@ -478,6 +478,39 @@ El usuario reportó que "todo sale cargando y se queda así". Causas y arreglo:
   pueden quedarse con la ruedita para siempre.
 - El estado de error recuerda revisar que las **reglas de Firestore** estén
   publicadas (es la causa típica de `PERMISSION_DENIED`).
-- Total: **106 tests** y `flutter analyze` sin errores.
+- Total: **108 tests** y `flutter analyze` sin errores.
+
+## 16. Fase 12: preparación para Play Store (nov-2026)
+
+### Eliminación de cuenta (obligatoria en Play Store)
+
+- **`lib/services/account_deletion_service.dart`**: `AccountDeletionService`
+  hace la operación completa en orden seguro:
+  1. **Reautentica** al usuario (Firebase lo exige). Con correo/contraseña pide
+     la contraseña; con Google abre el diálogo de Google.
+  2. Borra por lotes las colecciones `transactions`, `budgets`, `categories` y
+     `debts` de `users/{uid}` y, por último, el documento del usuario
+     (Firestore no borra subcolecciones al borrar el padre).
+  3. Borra la cuenta de Firebase Auth.
+  - Si la verificación falla, **no se borra nada**.
+  - Todos los pasos tienen tiempo límite y los errores se traducen a mensajes
+    claros en español.
+- **Ajustes → Cuenta → Eliminar cuenta**: aviso de lo que se borra (doble
+  confirmación) y, según el tipo de cuenta, contraseña o diálogo de Google.
+- Tests: `test/widgets/settings_screen_test.dart` cubre el flujo, la
+  cancelación y el mensaje de error. Total: **110 tests** verdes.
+- **Web**: `docs/eliminar-cuenta.html` y `docs/privacidad.html` listos para
+  publicar (GitHub Pages, Firebase Hosting o Google Sites). El correo de
+  contacto está en ambas páginas.
+
+### Pendiente antes de publicar
+
+1. Publicar las dos páginas y poner sus URL en Play Console.
+2. Registrar la **SHA-1 de Play App Signing** en Firebase (si no, Google
+   Sign-In falla con `DEVELOPER_ERROR`).
+3. Subir el `.aab` a prueba interna y probar el borrado de cuenta con una
+   cuenta de prueba (correo y Google).
+4. Ficha: icono 512×512, gráfico 1024×500 y capturas reales.
+
 
 

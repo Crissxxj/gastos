@@ -12,7 +12,9 @@ import 'package:gastos/providers/auth_providers.dart';
 import 'package:gastos/providers/budget_providers.dart';
 import 'package:gastos/providers/category_providers.dart';
 import 'package:gastos/providers/debt_providers.dart';
+import 'package:gastos/providers/service_providers.dart';
 import 'package:gastos/providers/transaction_providers.dart';
+import 'package:gastos/services/account_deletion_service.dart';
 import 'package:gastos/services/auth_service.dart';
 import 'package:gastos/services/notification_service.dart';
 
@@ -814,6 +816,30 @@ class FakeAuthService extends AuthService {
   Future<void> signOut() async {}
 }
 
+/// Borrado de cuenta falso: apunta las llamadas en vez de tocar Firebase.
+class FakeAccountDeleter implements AccountDeleter {
+  FakeAccountDeleter({this.needsPassword = true});
+
+  @override
+  bool needsPassword;
+
+  /// Contraseñas recibidas (una por intento).
+  final List<String?> passwords = [];
+
+  /// Si no es `null`, `deleteAccount` lanza este error.
+  Object? error;
+
+  int calls = 0;
+
+  @override
+  Future<void> deleteAccount({String? password}) async {
+    calls++;
+    passwords.add(password);
+    final failure = error;
+    if (failure != null) throw failure;
+  }
+}
+
 /// Bootstrap falso: no toca Firestore.
 class FakeBootstrapService extends UserBootstrapper {
   @override
@@ -867,6 +893,7 @@ class TestHarness {
 
   final FakeStore store = FakeStore();
   final FakeNotificationService notifications = FakeNotificationService();
+  final FakeAccountDeleter accountDeletion = FakeAccountDeleter();
 
   late final FakeUser user;
   late final InMemoryCategoryRepository categories;
@@ -886,6 +913,7 @@ class TestHarness {
       debtRepositoryProvider.overrideWithValue(debts),
       bootstrapServiceProvider.overrideWithValue(FakeBootstrapService()),
       notificationServiceProvider.overrideWithValue(notifications),
+      accountDeletionServiceProvider.overrideWithValue(accountDeletion),
     ],
   );
 

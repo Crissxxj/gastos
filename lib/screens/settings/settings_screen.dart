@@ -7,6 +7,7 @@ import '../../providers/auth_providers.dart';
 import '../../providers/lock_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/account_deletion_service.dart';
 
 /// Pantalla de Ajustes: moneda, tema, seguridad, exportación a CSV, borrado
 /// de datos y sesión (§7.7).
@@ -21,6 +22,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _symbolController = TextEditingController();
   bool _exporting = false;
   bool _checkingLock = false;
+  bool _deletingAccount = false;
 
   @override
   void dispose() {
@@ -57,7 +59,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// Borra todos los datos, con doble confirmación (§7.7).
-  Future<void> _deleteAllData() async {    final first = await showDialog<bool>(
+  Future<void> _deleteAllData() async {
+    final first = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('¿Borrar todos los datos?'),
@@ -187,6 +190,89 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// Elimina la cuenta y todos sus datos (requisito de Play Store).
+  Future<void> _deleteAccount() async {
+    final deleter = ref.read(accountDeletionServiceProvider);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Eliminar tu cuenta?'),
+        content: const Text(
+          'Se borrarán para siempre tu cuenta y todos tus datos: '
+          'movimientos, categorías, presupuestos y deudas.\n\n'
+          'Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    String? password;
+    if (deleter.needsPassword) {
+      // En cuentas de correo hay que confirmar la contraseña: Firebase exige
+      // un inicio de sesión reciente para borrar la cuenta.
+      password = await showDialog<String>(
+        context: context,
+        builder: (_) => const _PasswordConfirmDialog(),
+      );
+      if (password == null || !mounted) return;
+    } else {
+      final verified = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Verifica con Google'),
+          content: const Text(
+            'Para borrar la cuenta necesitamos comprobar que eres tú. '
+            'Se abrirá el diálogo de Google; no se borrará nada si cancelas.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              ),
+              child: const Text('Eliminar cuenta'),
+            ),
+          ],
+        ),
+      );
+      if (verified != true || !mounted) return;
+    }
+
+    setState(() => _deletingAccount = true);
+
+    try {
+      await deleter.deleteAccount(password: password);
+      // El router detecta que ya no hay sesión y lleva a /login.
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(accountDeletionErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -302,7 +388,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             leading: const Icon(Icons.account_circle),
             title: const Text('Cerrar sesión'),
             subtitle: const Text('Tus datos quedan guardados en tu cuenta'),
-            onTap: _signOut,
+            onTap: _deletingAccount ? null : _signOut,
+          ),
+          ListTile(
+            leading: Icon(
+              Icons.person_remove,
+              color: theme.colorScheme.error,
+            ),
+            title: Text(
+              'Eliminar cuenta',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+            subtitle: const Text(
+              'Borra tu cuenta y todos tus datos para siempre',
+            ),
+            trailing: _deletingAccount
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+            onTap: _deletingAccount ? null : _deleteAccount,
           ),
           const Divider(height: 32),
           _SectionTitle('Datos'),
@@ -352,6 +461,89 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ThemeMode.dark => 'Oscuro',
       ThemeMode.system => 'Del sistema',
     };
+  }
+}
+
+/// Diálogo que pide la contraseña antes de borrar la cuenta.
+///
+/// Devuelve la contraseña escrita, o `null` si el usuario cancela.
+class _PasswordConfirmDialog extends StatefulWidget {
+  const _PasswordConfirmDialog();
+
+  @override
+  State<_PasswordConfirmDialog> createState() => _PasswordConfirmDialogState();
+}
+
+class _PasswordConfirmDialogState extends State<_PasswordConfirmDialog> {
+  final _controller = TextEditingController();
+  bool _obscure = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isEmpty) {
+      setState(() => _error = 'Escribe tu contraseña');
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      title: const Text('Confirma tu contraseña'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Para borrar la cuenta necesitamos comprobar que eres tú.',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            obscureText: _obscure,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'Contraseña',
+              errorText: _error,
+              suffixIcon: IconButton(
+                tooltip: _obscure
+                    ? 'Mostrar contraseña'
+                    : 'Ocultar contraseña',
+                icon: Icon(
+                  _obscure ? Icons.visibility : Icons.visibility_off,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+          ),
+          child: const Text('Eliminar cuenta'),
+        ),
+      ],
+    );
   }
 }
 

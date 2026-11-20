@@ -43,6 +43,12 @@ huella/PIN.
 - La app funciona sin conexión: Firestore guarda una caché local y sincroniza
   al volver el internet.
 - Las contraseñas las gestiona Firebase Auth; la app nunca las almacena.
+- **Eliminar cuenta:** Ajustes → Cuenta → Eliminar cuenta borra la cuenta y
+  todos sus datos (movimientos, categorías, presupuestos y deudas). Requisito
+  de Play Store.
+- **Páginas web para Play:** `docs/privacidad.html` (política de privacidad) y
+  `docs/eliminar-cuenta.html` (instrucciones de borrado). Hay que publicarlas
+  en una URL pública (GitHub Pages, Firebase Hosting o Google Sites).
 
 ## Comandos
 
